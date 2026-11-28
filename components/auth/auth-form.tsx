@@ -61,6 +61,7 @@ export function AuthForm() {
         full_name: String(data.get('fullName') ?? '').trim(),
         email,
         phone: String(data.get('phone') ?? '').trim(),
+        date_of_birth: String(data.get('dateOfBirth') ?? '').trim(),
         password,
       }
 
@@ -175,6 +176,14 @@ export function AuthForm() {
               autoComplete="tel"
               className={inputClass}
             />
+          </div>
+        )}
+
+        {mode === 'register' && (
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="registerDateOfBirth" className="text-xs text-muted-foreground">Ngày sinh (không bắt buộc)</label>
+            <input id="registerDateOfBirth" name="dateOfBirth" type="date" max={new Date().toISOString().slice(0, 10)} className={inputClass} />
+            <p className="text-xs text-muted-foreground">Có thể bổ sung sau trong hồ sơ để nhận voucher sinh nhật.</p>
           </div>
         )}
 

@@ -1,6 +1,6 @@
-import Link from 'next/link'
 import { PAYMENT_STATUSES, ORDER_STATUSES } from '@/lib/admin-types'
 import { formatPrice } from '@/lib/format'
+import Link from 'next/link'
 
 export type CustomerOrderStatus = {
   id: string
@@ -14,15 +14,16 @@ export type CustomerOrderStatus = {
 export function CustomerOrderStatuses({
   orders,
   title = 'Đơn hàng gần đây',
+  showAllLink = true,
 }: {
   orders: CustomerOrderStatus[]
   title?: string
+  showAllLink?: boolean
 }) {
   return (
     <section className="mt-10 border-t border-border pt-8">
       <div className="mb-5 flex items-baseline justify-between gap-4">
-        <h2 className="font-serif text-2xl">{title}</h2>
-        <Link href="/tai-khoan" className="text-sm underline underline-offset-4">Tài khoản</Link>
+        <div className="flex w-full items-baseline justify-between gap-4"><h2 className="font-serif text-2xl">{title}</h2>{showAllLink && <Link href="/tai-khoan/don-hang" className="text-sm underline underline-offset-4">Xem tất cả đơn hàng</Link>}</div>
       </div>
       {orders.length === 0 ? (
         <p className="border border-border bg-background px-5 py-6 text-sm text-muted-foreground">
@@ -38,6 +39,7 @@ export function CustomerOrderStatuses({
                 <div>
                   <p className="text-sm font-medium">Mã đơn {order.code}</p>
                   <p className="mt-1 text-xs text-muted-foreground">{order.created_at} · {formatPrice(order.total)}</p>
+                  <Link href={`/tai-khoan/don-hang/${order.id}`} className="mt-2 inline-block text-xs underline underline-offset-4">Chi tiết đơn hàng</Link>
                 </div>
                 <div className="flex flex-wrap gap-2 text-xs">
                   <span className={`rounded-full px-3 py-1.5 ${orderStatus.badgeClass}`}>Đơn hàng: {orderStatus.label}</span>

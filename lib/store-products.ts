@@ -13,6 +13,7 @@ import {
 } from "@/lib/data";
 import { PRODUCT_TYPES } from "@/lib/product-types";
 import type { Category, Color, Size } from "@/lib/data";
+import { parseSizeGuide } from "@/lib/size-recommendation";
 
 export async function getStoreCatalog(): Promise<{ categories: Category[]; colors: Color[]; sizes: Size[] }> {
   try {
@@ -44,6 +45,7 @@ type ProductRow = RowDataPacket & {
   name: string;
   slug: string;
   description: string | null;
+  size_guide: unknown;
   material: string | null;
   care_instructions: string | null;
   base_price: number;
@@ -59,7 +61,7 @@ type ProductRow = RowDataPacket & {
 export async function getStoreProducts(): Promise<Product[]> {
   try {
     const [rows] = await pool.query<ProductRow[]>(
-      `SELECT p.id, p.category_id, p.product_type, p.name, p.slug, p.description,
+      `SELECT p.id, p.category_id, p.product_type, p.name, p.slug, p.description, p.size_guide,
         p.material, p.care_instructions, p.base_price, p.sale_price, p.gender,
         p.is_featured, p.is_new,
         (SELECT AVG(r.rating) FROM reviews r WHERE r.product_id = p.id AND r.is_visible = 1) AS review_rating,
@@ -120,6 +122,7 @@ export async function getStoreProducts(): Promise<Product[]> {
         colorIds: [...new Set(variants.map((variant) => variant.colorId))],
         sizeIds: [...new Set(variants.map((variant) => variant.sizeId))],
         variants,
+        sizeGuide: parseSizeGuide(row.size_guide),
         colorOptions: [...new Map(variantRows.filter((v) => String(v.product_id) === String(row.id)).map((v) => [Number(v.color_id), { id: Number(v.color_id), name: String(v.color_name), hexCode: String(v.hex_code) }])).values()],
         sizeOptions: [...new Map(variantRows.filter((v) => String(v.product_id) === String(row.id)).map((v) => [Number(v.size_id), { id: Number(v.size_id), name: String(v.size_name), sortOrder: Number(v.sort_order) }])).values()],
         rating: Number(row.review_rating ?? 0),

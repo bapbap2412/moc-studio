@@ -7,6 +7,7 @@ import pool from "@/lib/db";
 import { getSession } from "@/lib/session";
 import { recordAdminAudit } from "@/lib/admin-audit";
 import { PRODUCT_TYPES } from "@/lib/product-types";
+import type { ProductSizeGuide } from "@/lib/size-types";
 import {
   type ActionResult,
   UNAUTHORIZED,
@@ -33,6 +34,7 @@ type ProductInput = {
   isFeatured: number;
   isNew: number;
   imageUrl: string | null;
+  sizeGuide: ProductSizeGuide[];
 };
 
 type VariantInput = {
@@ -172,6 +174,8 @@ function parseProduct(
   const status = readText(formData, "status");
   const description = readText(formData, "description");
   const imageUrl = readText(formData, "image_url");
+  const parsedSizeGuide = parseProductSizeGuide(formData);
+  if ("error" in parsedSizeGuide) return parsedSizeGuide;
 
   if (!name || name.length > 200) {
     return { error: "Tên sản phẩm là bắt buộc và tối đa 200 ký tự." };
@@ -180,7 +184,7 @@ function parseProduct(
     return { error: "Vui lòng chọn danh mục." };
   }
   if (!VALID_PRODUCT_TYPES.includes(productType)) {
-    return { error: "Loáº¡i sáº£n pháº©m khÃ´ng há»£p lá»‡." };
+    return { error: "Loại sản phẩm không hợp lệ." };
   }
   if (!Number.isInteger(basePrice) || basePrice <= 0 || basePrice > 1_000_000_000) {
     return { error: "Giá gốc phải là số nguyên dương (VND)." };
@@ -220,8 +224,75 @@ function parseProduct(
       isFeatured: formData.get("is_featured") === "on" ? 1 : 0,
       isNew: formData.get("is_new") === "on" ? 1 : 0,
       imageUrl: imageUrl || null,
+      sizeGuide: parsedSizeGuide.data,
     },
   };
+}
+
+function parseProductSizeGuide(
+  formData: FormData,
+): { data: ProductSizeGuide[] } | { error: string } {
+  const raw = readText(formData, "size_guide_payload");
+  if (!raw) return { data: [] };
+  if (raw.length > 20_000) return { error: "Bảng size vượt quá dung lượng cho phép." };
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return { error: "Dữ liệu bảng size không hợp lệ." };
+  }
+  if (!Array.isArray(parsed) || parsed.length > 20) {
+    return { error: "Bảng size không hợp lệ." };
+  }
+
+  const seen = new Set<number>();
+  const guide: ProductSizeGuide[] = [];
+  for (const item of parsed) {
+    if (!item || typeof item !== "object") return { error: "Dữ liệu bảng size không hợp lệ." };
+    const row = item as Record<string, unknown>;
+    const sizeId = Number(row.sizeId);
+    if (!Number.isSafeInteger(sizeId) || sizeId <= 0 || seen.has(sizeId)) {
+      return { error: "Size trong bảng tư vấn bị trùng hoặc không hợp lệ." };
+    }
+    seen.add(sizeId);
+
+    const range = (minKey: string, maxKey: string, minimum = 20): [number | null, number | null] | null => {
+      const minRaw = row[minKey];
+      const maxRaw = row[maxKey];
+      if ((minRaw === null || minRaw === undefined || minRaw === "") && (maxRaw === null || maxRaw === undefined || maxRaw === "")) return [null, null];
+      const min = minRaw === null || minRaw === undefined || minRaw === "" ? null : Number(minRaw);
+      const max = maxRaw === null || maxRaw === undefined || maxRaw === "" ? null : Number(maxRaw);
+      if ((min !== null && (!Number.isFinite(min) || min < minimum || min > 250)) ||
+          (max !== null && (!Number.isFinite(max) || max < minimum || max > 250)) ||
+          (min !== null && max !== null && min > max)) return null;
+      return [min, max];
+    };
+
+    const height = range("heightMin", "heightMax", 40);
+    const weight = range("weightMin", "weightMax", 1);
+    const bust = range("bustMin", "bustMax");
+    const waist = range("waistMin", "waistMax");
+    const hip = range("hipMin", "hipMax");
+    if (!height || !weight || !bust || !waist || !hip) return { error: "Số đo không hợp lệ. Chiều cao cần từ 40–250 cm, cân nặng từ 1–250 kg và vòng đo từ 20–250 cm." };
+    if ([...height, ...weight, ...bust, ...waist, ...hip].every((value) => value === null)) {
+      return { error: "Mỗi dòng bảng size cần có ít nhất một khoảng số đo." };
+    }
+    guide.push({
+      sizeId,
+      heightMin: height[0],
+      heightMax: height[1],
+      weightMin: weight[0],
+      weightMax: weight[1],
+      bustMin: bust[0],
+      bustMax: bust[1],
+      waistMin: waist[0],
+      waistMax: waist[1],
+      hipMin: hip[0],
+      hipMax: hip[1],
+    });
+  }
+  return { data: guide };
 }
 
 async function uniqueSlug(conn: PoolConnection, name: string, excludeId?: string) {
@@ -291,6 +362,9 @@ export async function createProduct(formData: FormData): Promise<ActionResult> {
   const variants = parseVariants(formData);
   if ("error" in variants) return { ok: false, message: variants.error };
   const p = parsed.data;
+  if (p.sizeGuide.some((row) => !variants.some((variant) => variant.sizeId === row.sizeId))) {
+    return { ok: false, message: "Bảng tư vấn chỉ được khai báo cho các size đã chọn." };
+  }
 
   const conn = await pool.getConnection();
   try {
@@ -300,9 +374,9 @@ export async function createProduct(formData: FormData): Promise<ActionResult> {
 
     await conn.execute(
       `INSERT INTO products
-        (id, category_id, product_type, name, slug, description, base_price, sale_price, gender, status, is_featured, is_new)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [id, p.categoryId, p.productType, p.name, slug, p.description, p.basePrice, p.salePrice, p.gender, p.status, p.isFeatured, p.isNew],
+        (id, category_id, product_type, name, slug, description, size_guide, base_price, sale_price, gender, status, is_featured, is_new)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [id, p.categoryId, p.productType, p.name, slug, p.description, p.sizeGuide.length ? JSON.stringify(p.sizeGuide) : null, p.basePrice, p.salePrice, p.gender, p.status, p.isFeatured, p.isNew],
     );
     const variantSave = await saveVariants(conn, id, p.name, variants);
     if (!variantSave.ok) {
@@ -334,6 +408,9 @@ export async function updateProduct(
   const variants = parseVariants(formData);
   if ("error" in variants) return { ok: false, message: variants.error };
   const p = parsed.data;
+  if (p.sizeGuide.some((row) => !variants.some((variant) => variant.sizeId === row.sizeId))) {
+    return { ok: false, message: "Bảng tư vấn chỉ được khai báo cho các size đã chọn." };
+  }
 
   const conn = await pool.getConnection();
   try {
@@ -354,10 +431,10 @@ export async function updateProduct(
 
     await conn.execute(
       `UPDATE products SET
-        category_id = ?, product_type = ?, name = ?, slug = ?, description = ?, base_price = ?, sale_price = ?,
+        category_id = ?, product_type = ?, name = ?, slug = ?, description = ?, size_guide = ?, base_price = ?, sale_price = ?,
         gender = ?, status = ?, is_featured = ?, is_new = ?
        WHERE id = ?`,
-      [p.categoryId, p.productType, p.name, slug, p.description, p.basePrice, p.salePrice, p.gender, p.status, p.isFeatured, p.isNew, id],
+      [p.categoryId, p.productType, p.name, slug, p.description, p.sizeGuide.length ? JSON.stringify(p.sizeGuide) : null, p.basePrice, p.salePrice, p.gender, p.status, p.isFeatured, p.isNew, id],
     );
     const variantSave = await saveVariants(conn, id, p.name, variants);
     if ("error" in variantSave) {

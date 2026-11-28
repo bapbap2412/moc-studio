@@ -6,17 +6,14 @@ import { getSession } from "@/lib/session";
 import pool from "@/lib/db";
 import { LogoutButton } from "@/components/auth/logout-button";
 import { AccountProfileForm } from "@/components/account/account-profile-form";
+import { AddressBook, type AccountAddress } from "@/components/account/address-book";
 import { CustomerOrderStatuses, type CustomerOrderStatus } from "@/components/orders/customer-order-statuses";
+import { issueBirthdayVoucher, reconcileLoyaltyTier } from "@/lib/loyalty";
 
 type AccountRow = RowDataPacket & {
   full_name: string;
   phone: string | null;
-};
-
-type AddressRow = RowDataPacket & {
-  province: string;
-  ward: string;
-  street: string;
+  date_of_birth: string | null;
 };
 
 export default async function AccountPage({ searchParams }: { searchParams: Promise<{ payment?: string }> }) {
@@ -32,22 +29,20 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
   }
 
   const [rows] = await pool.execute<AccountRow[]>(
-    "SELECT full_name, phone FROM users WHERE id = ? AND role = 'customer' LIMIT 1",
+    "SELECT full_name, phone, DATE_FORMAT(date_of_birth, '%Y-%m-%d') AS date_of_birth FROM users WHERE id = ? AND role = 'customer' LIMIT 1",
     [session.userId],
   );
   const account = rows[0];
 
   if (!account) redirect("/dang-nhap");
 
-  const [addressRows] = await pool.execute<AddressRow[]>(
-    `SELECT province, ward, street
+  const [addressRows] = await pool.execute<(RowDataPacket & AccountAddress)[]>(
+    `SELECT id, recipient_name, phone, province, ward, street, is_default
      FROM addresses
      WHERE user_id = ?
-     ORDER BY is_default DESC
-     LIMIT 1`,
+     ORDER BY is_default DESC, id`,
     [session.userId],
   );
-  const address = addressRows[0];
 
   const [orderRows] = await pool.execute<RowDataPacket[]>(
     `SELECT id, code, status, payment_status, total,
@@ -63,6 +58,38 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
     total: Number(row.total),
     created_at: String(row.created_at),
   }));
+  let loyalty: { enabled: boolean; points: number; tier: string; vouchers: RowDataPacket[] } = {
+    enabled: true,
+    points: 0,
+    tier: "Member",
+    vouchers: [],
+  };
+  const loyaltyConnection = await pool.getConnection();
+  try {
+    await loyaltyConnection.beginTransaction();
+    const current = await reconcileLoyaltyTier(loyaltyConnection, session.userId);
+    await issueBirthdayVoucher(loyaltyConnection, session.userId);
+    const [voucherRows] = await loyaltyConnection.execute<RowDataPacket[]>(
+      `SELECT code, value, ends_at FROM coupons
+       WHERE user_id = ? AND is_active = 1 AND used_count = 0 AND (ends_at IS NULL OR ends_at >= NOW())
+       ORDER BY ends_at, id LIMIT 20`,
+      [session.userId],
+    );
+    await loyaltyConnection.commit();
+    loyalty.points = current.points;
+    loyalty.tier = current.tier;
+    loyalty.vouchers = voucherRows;
+  } catch (error) {
+    await loyaltyConnection.rollback();
+    const code = error && typeof error === "object" && "code" in error ? String(error.code) : "";
+    if (code === "ER_NO_SUCH_TABLE" || code === "ER_BAD_FIELD_ERROR") {
+      loyalty.enabled = false;
+    } else {
+      throw error;
+    }
+  } finally {
+    loyaltyConnection.release();
+  }
 
   return (
     <main className="min-h-[70vh] bg-background px-4 py-12">
@@ -96,11 +123,19 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
           <AccountProfileForm
             fullName={account.full_name}
             phone={account.phone ?? ""}
-            address={address ?? { province: "", ward: "", street: "" }}
+            dateOfBirth={account.date_of_birth ?? ""}
           />
 
           
         </section>
+        <AddressBook addresses={addressRows.map((address) => ({ ...address, is_default: Number(address.is_default) }))} />
+        {loyalty.enabled ? <section className="mt-6 rounded-xl border border-border p-6" aria-labelledby="loyalty-title">
+          <h2 id="loyalty-title" className="text-lg font-semibold">Thành viên MỘC</h2>
+          <p className="mt-3 text-sm">Hạng <strong>{loyalty.tier}</strong> · Điểm còn hiệu lực <strong>{loyalty.points.toLocaleString("vi-VN")}</strong></p>
+          <p className="mt-1 text-xs text-muted-foreground">Mỗi 1.000₫ giá trị đơn hàng hoàn tất và đã thanh toán được tích 1 điểm. Điểm hết hạn sau 365 ngày.</p>
+          <h3 className="mt-5 text-sm font-medium">Voucher của bạn</h3>
+          {loyalty.vouchers.length ? <ul className="mt-2 space-y-2 text-sm">{loyalty.vouchers.map((voucher) => <li key={String(voucher.code)} className="flex flex-wrap justify-between gap-2 border-t border-border pt-2"><span><strong>{String(voucher.code)}</strong> · giảm {Number(voucher.value).toLocaleString("vi-VN")}₫</span><span className="text-muted-foreground">{voucher.ends_at ? `Hết hạn ${new Date(voucher.ends_at).toLocaleDateString("vi-VN")}` : "Không thời hạn"}</span></li>)}</ul> : <p className="mt-2 text-sm text-muted-foreground">Chưa có voucher. Voucher nâng hạng sẽ xuất hiện tại đây.</p>}
+        </section> : <section className="mt-6 rounded-xl border border-border p-6"><h2 className="text-lg font-semibold">Thành viên MỘC</h2><p className="mt-2 text-sm text-muted-foreground">Thông tin điểm và voucher sẽ hiển thị sau khi cửa hàng cập nhật dữ liệu thành viên.</p></section>}
         <CustomerOrderStatuses orders={orders} title="Đơn hàng của tôi" />
       </div>
     </main>

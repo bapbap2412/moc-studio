@@ -11,6 +11,7 @@ import { isVnpayConfigured } from "@/lib/vnpay";
 import { isSePayConfigured } from "@/lib/payment/sepay";
 import { getStoreSettings } from "@/lib/store-settings";
 import { writeInventoryMovement } from "@/lib/inventory";
+import { sendOrderEmail } from "@/lib/order-email";
 
 const MAX_LINES = 30;
 const MAX_QTY_PER_VARIANT = 20;
@@ -38,7 +39,7 @@ function getCouponDiscount(coupon: CouponRow, subtotal: number) {
   return 0;
 }
 
-async function findValidCoupon(query: (sql: string, values: unknown[]) => Promise<[RowDataPacket[], unknown]>, code: string, subtotal: number, lock = false) {
+async function findValidCoupon(query: (sql: string, values: unknown[]) => Promise<[RowDataPacket[], unknown]>, code: string, subtotal: number, userId: string, lock = false) {
   const [rows] = await query(
     `SELECT id, code, discount_type, value, min_order_amount, max_discount,
       usage_limit, used_count
@@ -47,8 +48,9 @@ async function findValidCoupon(query: (sql: string, values: unknown[]) => Promis
        AND (starts_at IS NULL OR starts_at <= NOW())
        AND (ends_at IS NULL OR ends_at >= NOW())
        AND (usage_limit IS NULL OR used_count < usage_limit)
+       AND (user_id IS NULL OR user_id = ?)
      LIMIT 1${lock ? " FOR UPDATE" : ""}`,
-    [code],
+    [code, userId],
   );
   const coupon = rows[0] as CouponRow | undefined;
   if (!coupon) return { coupon: null, message: "Mã giảm giá không hợp lệ, đã hết lượt hoặc hết hạn." };
@@ -67,7 +69,7 @@ export async function previewCoupon(codeInput: string, subtotal: number): Promis
   if (!/^[A-Z0-9_-]{3,30}$/.test(code) || !Number.isSafeInteger(subtotal) || subtotal <= 0) {
     return { ok: false, message: "Vui lòng nhập mã giảm giá hợp lệ." };
   }
-  const result = await findValidCoupon((sql, values) => pool.query<RowDataPacket[]>(sql, values), code, subtotal);
+  const result = await findValidCoupon((sql, values) => pool.query<RowDataPacket[]>(sql, values), code, subtotal, session.userId);
   if (!result.coupon || !("discount" in result)) return { ok: false, message: result.message ?? "Mã giảm giá không hợp lệ." };
   return { ok: true, code, discount: result.discount };
 }
@@ -170,7 +172,7 @@ export async function submitCustomerOrder(formData: FormData): Promise<CheckoutR
     let couponId: number | null = null;
     let discountAmount = 0;
     if (couponCode) {
-      const couponResult = await findValidCoupon((sql, values) => conn.query<RowDataPacket[]>(sql, values), couponCode, subtotal, true);
+      const couponResult = await findValidCoupon((sql, values) => conn.query<RowDataPacket[]>(sql, values), couponCode, subtotal, session.userId, true);
       if (!couponResult.coupon || !("discount" in couponResult)) throw new Error(couponResult.message ?? "Mã giảm giá không hợp lệ.");
       couponId = Number(couponResult.coupon.id);
       discountAmount = couponResult.discount;
@@ -194,6 +196,10 @@ export async function submitCustomerOrder(formData: FormData): Promise<CheckoutR
        VALUES (?, ?, ?, 'pending', ?, 'unpaid', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [orderId, code, session.userId, paymentMethod, subtotal, shippingFee, finalDiscountAmount, total, couponId, recipientName, phone, session.email, shippingAddress, note || null],
     );
+    await conn.execute(
+      "INSERT INTO order_status_history (order_id, status, payment_status, note) VALUES (?, 'pending', 'unpaid', ?)",
+      [orderId, "Đơn hàng được tạo"],
+    );
     if (couponId !== null) {
       await conn.execute("UPDATE coupons SET used_count = used_count + 1 WHERE id = ?", [couponId]);
     }
@@ -216,7 +222,13 @@ export async function submitCustomerOrder(formData: FormData): Promise<CheckoutR
       await writeInventoryMovement(conn, String(variant.id), Number(variant.stock_quantity), Number(variant.stock_quantity) - quantity, `Đơn hàng ${code}`);
     }
 
+    await conn.execute(
+      "DELETE FROM cart_items WHERE cart_id IN (SELECT id FROM carts WHERE user_id = ?)",
+      [session.userId],
+    );
+
     await conn.commit();
+    await sendOrderEmail({ to: session.email, code, status: "pending", paymentStatus: "unpaid", created: true });
     revalidatePath("/tai-khoan");
     revalidatePath("/gio-hang");
     revalidatePath("/admin/don-hang");

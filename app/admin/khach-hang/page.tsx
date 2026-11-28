@@ -28,6 +28,7 @@ async function getCustomers(search: string, requestedPage: number, orderFilter: 
     const [rows] = await pool.query<RowDataPacket[]>(
       `SELECT
         u.id, u.email, u.full_name, u.phone,
+        DATE_FORMAT(u.date_of_birth, '%Y-%m-%d') AS date_of_birth,
         DATE_FORMAT(u.created_at, '%d/%m/%Y') AS created_at,
         (SELECT COUNT(*) FROM orders o WHERE o.user_id = u.id AND o.status != 'cancelled') AS order_count,
         (SELECT COALESCE(SUM(o.total), 0) FROM orders o WHERE o.user_id = u.id AND o.status != 'cancelled' AND o.payment_status = 'paid') AS total_spent
@@ -42,6 +43,7 @@ async function getCustomers(search: string, requestedPage: number, orderFilter: 
       email: r.email,
       full_name: r.full_name,
       phone: r.phone ?? null,
+      date_of_birth: r.date_of_birth ? String(r.date_of_birth) : null,
       created_at: r.created_at,
       order_count: Number(r.order_count),
       total_spent: Number(r.total_spent),

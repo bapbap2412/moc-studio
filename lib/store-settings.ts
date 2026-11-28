@@ -1,6 +1,7 @@
 import type { RowDataPacket } from "mysql2/promise";
 import pool from "@/lib/db";
 import { dbErrorCode } from "@/lib/admin-server";
+import { readTextSetting } from "@/lib/store-settings-text";
 
 export type StoreSettings = {
   tagline: string;
@@ -30,13 +31,13 @@ export async function getStoreSettings(): Promise<StoreSettings> {
     const row = rows[0];
     if (!row) return DEFAULT_STORE_SETTINGS;
     return {
-      tagline: String(row.tagline),
+      tagline: readTextSetting(row.tagline, DEFAULT_STORE_SETTINGS.tagline),
       hotline: String(row.hotline),
-      storeAddress: String(row.store_address),
+      storeAddress: readTextSetting(row.store_address, DEFAULT_STORE_SETTINGS.storeAddress),
       shippingFee: Number(row.shipping_fee),
       freeShippingThreshold: Number(row.free_shipping_threshold),
       returnDays: Number(row.return_days),
-      returnPolicy: String(row.return_policy),
+      returnPolicy: readTextSetting(row.return_policy, DEFAULT_STORE_SETTINGS.returnPolicy),
     };
   } catch (error) {
     if (dbErrorCode(error) === "ER_NO_SUCH_TABLE") return DEFAULT_STORE_SETTINGS;

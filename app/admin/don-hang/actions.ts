@@ -6,6 +6,8 @@ import type { PoolConnection, ResultSetHeader, RowDataPacket } from "mysql2/prom
 import pool from "@/lib/db";
 import { recordAdminAudit } from "@/lib/admin-audit";
 import { getStoreSettings } from "@/lib/store-settings";
+import { awardLoyaltyPoints, reverseLoyaltyPoints } from "@/lib/loyalty";
+import { sendOrderEmail } from "@/lib/order-email";
 import {
   type ActionResult,
   EMAIL_REGEX,
@@ -240,6 +242,7 @@ export async function createOrder(formData: FormData): Promise<ActionResult> {
       [orderId, code, userId, c.status, paymentMethod, c.paymentStatus, subtotal, shippingFee,
         total, c.recipientName, c.phone, c.email, c.shippingAddress, c.note],
     );
+    await conn.execute("INSERT INTO order_status_history (order_id, status, payment_status, note) VALUES (?, ?, ?, ?)", [orderId, c.status, c.paymentStatus, "Đơn hàng được tạo bởi cửa hàng"]);
 
     for (const v of variants) {
       const quantity = quantities.get(String(v.id)) ?? 0;
@@ -257,7 +260,12 @@ export async function createOrder(formData: FormData): Promise<ActionResult> {
       }
     }
 
+    if (userId && c.status === "completed" && c.paymentStatus === "paid") {
+      await awardLoyaltyPoints(conn, orderId, userId, subtotal);
+    }
+
     await conn.commit();
+    await sendOrderEmail({ to: c.email, code, status: c.status, paymentStatus: c.paymentStatus, created: true });
     revalidateOrderPages();
     await recordAdminAudit("order.create", "order", orderId, { code, total });
     return { ok: true, message: `Đã tạo đơn hàng ${code}.` };
@@ -280,7 +288,7 @@ export async function updateOrder(id: string, formData: FormData): Promise<Actio
   try {
     await conn.beginTransaction();
     const [rows] = await conn.execute<RowDataPacket[]>(
-      "SELECT code, status, payment_status FROM orders WHERE id = ? FOR UPDATE",
+      "SELECT code, email, user_id, subtotal, status, payment_status FROM orders WHERE id = ? FOR UPDATE",
       [id],
     );
     if (rows.length === 0) throw new OrderError("Đơn hàng không tồn tại hoặc đã bị xóa.");
@@ -293,8 +301,18 @@ export async function updateOrder(id: string, formData: FormData): Promise<Actio
        WHERE id = ?`,
       [c.recipientName, c.phone, c.email, c.shippingAddress, c.note, c.status, c.paymentStatus, id],
     );
+    const trackingChanged = rows[0].status !== c.status || rows[0].payment_status !== c.paymentStatus;
+    if (trackingChanged) await conn.execute("INSERT INTO order_status_history (order_id, status, payment_status, note) VALUES (?, ?, ?, ?)", [id, c.status, c.paymentStatus, "Cửa hàng cập nhật đơn hàng"]);
+    const wasLoyaltyEligible = rows[0].status === "completed" && rows[0].payment_status === "paid";
+    const willBeLoyaltyEligible = c.status === "completed" && c.paymentStatus === "paid";
+    if (!wasLoyaltyEligible && willBeLoyaltyEligible && rows[0].user_id) {
+      await awardLoyaltyPoints(conn, id, String(rows[0].user_id), Number(rows[0].subtotal));
+    } else if (wasLoyaltyEligible && !willBeLoyaltyEligible && rows[0].user_id) {
+      await reverseLoyaltyPoints(conn, id, String(rows[0].user_id));
+    }
 
     await conn.commit();
+    if (trackingChanged) await sendOrderEmail({ to: c.email, code: String(rows[0].code), status: c.status, paymentStatus: c.paymentStatus });
     revalidateOrderPages();
     await recordAdminAudit("order.update", "order", id, { code: String(rows[0].code), status: c.status, paymentStatus: c.paymentStatus });
     return { ok: true, message: `Đã cập nhật đơn hàng ${rows[0].code}.` };
@@ -316,7 +334,7 @@ export async function updateOrderStatus(id: string, status: string): Promise<Act
   try {
     await conn.beginTransaction();
     const [rows] = await conn.execute<RowDataPacket[]>(
-      "SELECT code, status, payment_status FROM orders WHERE id = ? FOR UPDATE",
+      "SELECT code, email, user_id, subtotal, status, payment_status FROM orders WHERE id = ? FOR UPDATE",
       [id],
     );
     if (rows.length === 0) throw new OrderError("Đơn hàng không tồn tại hoặc đã bị xóa.");
@@ -326,8 +344,17 @@ export async function updateOrderStatus(id: string, status: string): Promise<Act
 
     await syncStockForStatusChange(conn, id, String(rows[0].status), status);
     await conn.execute("UPDATE orders SET status = ? WHERE id = ?", [status, id]);
+    if (rows[0].status !== status) await conn.execute("INSERT INTO order_status_history (order_id, status, payment_status, note) VALUES (?, ?, ?, ?)", [id, status, String(rows[0].payment_status), "Cửa hàng cập nhật trạng thái"]);
+    const wasLoyaltyEligible = rows[0].status === "completed" && rows[0].payment_status === "paid";
+    const willBeLoyaltyEligible = status === "completed" && rows[0].payment_status === "paid";
+    if (!wasLoyaltyEligible && willBeLoyaltyEligible && rows[0].user_id) {
+      await awardLoyaltyPoints(conn, id, String(rows[0].user_id), Number(rows[0].subtotal));
+    } else if (wasLoyaltyEligible && !willBeLoyaltyEligible && rows[0].user_id) {
+      await reverseLoyaltyPoints(conn, id, String(rows[0].user_id));
+    }
 
     await conn.commit();
+    if (rows[0].status !== status) await sendOrderEmail({ to: String(rows[0].email), code: String(rows[0].code), status, paymentStatus: String(rows[0].payment_status) });
     revalidateOrderPages();
     await recordAdminAudit("order.status", "order", id, { code: String(rows[0].code), status });
     return { ok: true, message: `Đã đổi trạng thái đơn ${rows[0].code}.` };

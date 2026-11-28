@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache";
 import type { RowDataPacket } from "mysql2/promise";
 import pool from "@/lib/db";
 import { recordAdminAudit } from "@/lib/admin-audit";
+import { isValidDateOfBirth } from "@/lib/loyalty";
 import {
   type ActionResult,
   EMAIL_REGEX,
@@ -21,6 +22,7 @@ type CustomerInput = {
   fullName: string;
   email: string;
   phone: string | null;
+  dateOfBirth: string | null;
   password: string;
 };
 
@@ -31,6 +33,7 @@ function parseCustomer(
   const fullName = readText(formData, "full_name");
   const email = readText(formData, "email").toLowerCase();
   const phone = readText(formData, "phone");
+  const dateOfBirthInput = readText(formData, "date_of_birth");
   const password = String(formData.get("password") ?? "");
 
   if (!fullName || fullName.length > 120) {
@@ -42,13 +45,16 @@ function parseCustomer(
   if (phone && !PHONE_REGEX.test(phone)) {
     return { error: "Số điện thoại không hợp lệ." };
   }
+  if (dateOfBirthInput && !isValidDateOfBirth(dateOfBirthInput)) {
+    return { error: "Ngày sinh không hợp lệ hoặc đang ở tương lai." };
+  }
   if (passwordRequired || password) {
     if (password.length < 8 || Buffer.byteLength(password, "utf8") > 72) {
       return { error: "Mật khẩu phải có ít nhất 8 ký tự và tối đa 72 byte." };
     }
   }
 
-  return { data: { fullName, email, phone: phone || null, password } };
+  return { data: { fullName, email, phone: phone || null, dateOfBirth: dateOfBirthInput || null, password } };
 }
 
 async function emailTaken(email: string, excludeId?: string) {
@@ -78,9 +84,9 @@ export async function createCustomer(formData: FormData): Promise<ActionResult> 
     const passwordHash = await bcrypt.hash(c.password, 12);
     const id = randomUUID();
     await pool.execute(
-      `INSERT INTO users (id, email, password_hash, full_name, phone, role)
-       VALUES (?, ?, ?, ?, ?, 'customer')`,
-      [id, c.email, passwordHash, c.fullName, c.phone],
+      `INSERT INTO users (id, email, password_hash, full_name, phone, date_of_birth, role)
+       VALUES (?, ?, ?, ?, ?, ?, 'customer')`,
+      [id, c.email, passwordHash, c.fullName, c.phone, c.dateOfBirth],
     );
     revalidateCustomerPages();
     await recordAdminAudit("customer.create", "user", id, { name: c.fullName });
@@ -111,14 +117,14 @@ export async function updateCustomer(
 
     const [result] = c.password
       ? await pool.execute(
-          `UPDATE users SET full_name = ?, email = ?, phone = ?, password_hash = ?
+          `UPDATE users SET full_name = ?, email = ?, phone = ?, date_of_birth = ?, password_hash = ?
            WHERE id = ? AND role = 'customer'`,
-          [c.fullName, c.email, c.phone, await bcrypt.hash(c.password, 12), id],
+          [c.fullName, c.email, c.phone, c.dateOfBirth, await bcrypt.hash(c.password, 12), id],
         )
       : await pool.execute(
-          `UPDATE users SET full_name = ?, email = ?, phone = ?
+          `UPDATE users SET full_name = ?, email = ?, phone = ?, date_of_birth = ?
            WHERE id = ? AND role = 'customer'`,
-          [c.fullName, c.email, c.phone, id],
+          [c.fullName, c.email, c.phone, c.dateOfBirth, id],
         );
 
     if ((result as { affectedRows: number }).affectedRows === 0) {

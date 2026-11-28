@@ -17,7 +17,6 @@ const columns = [
   {
     title: 'Hỗ trợ',
     links: [
-      { href: '/huong-dan-chon-size', label: 'Hướng dẫn chọn size' },
       { href: '/chinh-sach-khach-hang-than-thiet', label: 'Chính sách khách hàng thân thiết' },
       { href: '/van-chuyen-thanh-toan', label: 'Vận chuyển & thanh toán' },
       { href: '/lien-he', label: 'Liên hệ' },

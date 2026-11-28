@@ -2,6 +2,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { isIP } from "node:net";
 import type { RowDataPacket } from "mysql2/promise";
 import pool from "@/lib/db";
+import { sendOrderEmail } from "@/lib/order-email";
 
 type VnpayEnvironment = "sandbox" | "production" | "test";
 type VnpayConfig = {
@@ -81,7 +82,7 @@ export async function createVnpayPayment(orderCode: string, clientIp: string | n
   if (!config) throw new Error("VNPay payment is not configured.");
 
   const [rows] = await pool.execute<RowDataPacket[]>(
-    "SELECT total,payment_method,payment_status FROM orders WHERE code = ? LIMIT 1",
+    "SELECT id,total,payment_method,payment_status,status,email FROM orders WHERE code = ? LIMIT 1",
     [orderCode],
   );
   const order = rows[0];
@@ -165,7 +166,11 @@ export async function handleVnpayIpn(searchParams: URLSearchParams) {
     [orderCode, amount],
   );
   const affectedRows = (result as { affectedRows?: number }).affectedRows ?? 0;
-  if (affectedRows === 1) return { RspCode: "00", Message: "Confirm Success" };
+  if (affectedRows === 1) {
+    await pool.execute("INSERT INTO order_status_history (order_id, status, payment_status, note) VALUES (?, ?, 'paid', ?)", [order.id, String(order.status), "Thanh toán VNPay được xác nhận"]);
+    await sendOrderEmail({ to: String(order.email), code: orderCode, status: String(order.status), paymentStatus: "paid" });
+    return { RspCode: "00", Message: "Confirm Success" };
+  }
 
   const [paidRows] = await pool.execute<RowDataPacket[]>(
     "SELECT 1 FROM orders WHERE code = ? AND payment_method = 'ewallet' AND payment_status = 'paid' AND total = ? LIMIT 1",

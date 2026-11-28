@@ -2,6 +2,7 @@
 // Product data is loaded from MySQL by lib/store-products.ts.
 
 import { PRODUCT_TYPES, type ProductType } from '@/lib/product-types'
+import type { ProductSizeGuide } from '@/lib/size-types'
 export { PRODUCT_TYPES, type ProductType } from '@/lib/product-types'
 
 export type Gender = 'women' | 'men' | 'unisex'
@@ -45,6 +46,7 @@ export type Product = {
   colorOptions: Color[]
   sizeOptions: Size[]
   variants: ProductVariant[]
+  sizeGuide: ProductSizeGuide[]
   rating: number
   reviewCount: number
 }
@@ -75,7 +77,7 @@ export const sizes: Size[] = [
   { id: 6, name: 'Free size', sortOrder: 6 },
 ]
 
-type ProductSeed = Omit<Product, 'variants' | 'colorOptions' | 'sizeOptions'>
+type ProductSeed = Omit<Product, 'variants' | 'colorOptions' | 'sizeOptions' | 'sizeGuide'>
 
 const seeds: ProductSeed[] = [
   {
@@ -138,6 +140,7 @@ const seeds: ProductSeed[] = [
 
 export const products: Product[] = seeds.map((seed) => ({
   ...seed,
+  sizeGuide: [],
   colorOptions: colors.filter((color) => seed.colorIds.includes(color.id)),
   sizeOptions: sizes.filter((size) => seed.sizeIds.includes(size.id)),
   variants: seed.colorIds.flatMap((colorId) =>

@@ -1,4 +1,6 @@
-export type AdminCategory = { id: number; name: string };
+import type { ProductSizeGuide } from "@/lib/size-types";
+
+export type AdminCategory = { id: number; name: string; slug: string };
 
 export type AdminProductVariant = {
   id: string;
@@ -17,6 +19,7 @@ export type AdminProduct = {
   category_name: string | null;
   product_type: string;
   description: string | null;
+  size_guide: ProductSizeGuide[];
   base_price: number;
   sale_price: number | null;
   gender: string;
@@ -35,6 +38,7 @@ export type AdminCustomer = {
   email: string;
   full_name: string;
   phone: string | null;
+  date_of_birth: string | null;
   created_at: string;
   order_count: number;
   total_spent: number;

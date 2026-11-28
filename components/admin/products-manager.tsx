@@ -31,6 +31,7 @@ import {
 } from "@/lib/admin-types";
 import { formatPrice } from "@/lib/format";
 import type { Color, Size } from "@/lib/data";
+import type { ProductSizeGuide } from "@/lib/size-types";
 
 export function ProductsManager({
   products,
@@ -393,6 +394,9 @@ function ProductForm({
     [...new Set(product?.variants.map((variant) => variant.size_id) ?? [])],
   );
   const [stockByCombination, setStockByCombination] = useState<Record<string, string>>({});
+  const [sizeGuideBySizeId, setSizeGuideBySizeId] = useState<Record<number, ProductSizeGuide>>(() =>
+    Object.fromEntries((product?.size_guide ?? []).map((row) => [row.sizeId, row])),
+  );
   const [defaultStockQuantity, setDefaultStockQuantity] = useState(() =>
     String(product?.variants.length === 1 ? product.variants[0].stock_quantity : 0),
   );
@@ -417,6 +421,11 @@ function ProductForm({
       };
     }),
   );
+  const sizeGuidePayload = selectedSizeIds
+    .map((sizeId) => sizeGuideBySizeId[sizeId])
+    .filter((row): row is ProductSizeGuide =>
+      Boolean(row && [row.heightMin, row.heightMax, row.weightMin, row.weightMax, row.bustMin, row.bustMax, row.waistMin, row.waistMax, row.hipMin, row.hipMax].some((value) => value !== null && value !== undefined)),
+    );
 
   async function handleImageUpload(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
@@ -447,6 +456,7 @@ function ProductForm({
 
   return (
     <form onSubmit={onSubmit} className="grid gap-4 sm:grid-cols-2">
+      <input type="hidden" name="size_guide_payload" value={JSON.stringify(sizeGuidePayload)} />
       <section className="sm:col-span-2 rounded-lg border border-[#e8e5dc] bg-[#faf9f6] p-4">
         <h3 className="text-sm font-medium">Tồn kho</h3>
         <input type="hidden" name="variants_payload" value={JSON.stringify(selectedVariants)} />
@@ -543,6 +553,184 @@ function ProductForm({
           </div>
         ) : (
           <p className="mt-4 text-sm text-red-600">Chọn ít nhất một màu sắc và một kích cỡ.</p>
+        )}
+      </section>
+      <section className="sm:col-span-2 rounded-lg border border-[#e8e5dc] bg-[#faf9f6] p-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h3 className="text-sm font-medium">Bảng số đo tư vấn theo sản phẩm</h3>
+          <button
+            type="button"
+            onClick={() => {
+              const gender = document.getElementById("p-gender") as HTMLSelectElement | null;
+              const type = document.getElementById("p-type") as HTMLSelectElement | null;
+              const category = document.getElementById("p-category") as HTMLSelectElement | null;
+              const isChildren = categories.some((item) => item.id === Number(category?.value) && item.slug === "tre-em");
+              const childGuideBySize: Record<string, { heightMin: number; heightMax: number; weightMin: number; weightMax: number }> = {
+                XS: { heightMin: 85, heightMax: 105, weightMin: 10, weightMax: 13 },
+                S: { heightMin: 95, heightMax: 115, weightMin: 13, weightMax: 16 },
+                M: { heightMin: 105, heightMax: 125, weightMin: 16, weightMax: 20 },
+                L: { heightMin: 115, heightMax: 135, weightMin: 20, weightMax: 24 },
+                XL: { heightMin: 125, heightMax: 145, weightMin: 24, weightMax: 29 },
+                "2T": { heightMin: 80, heightMax: 90, weightMin: 10, weightMax: 12 },
+                "3T": { heightMin: 85, heightMax: 95, weightMin: 11, weightMax: 14 },
+                "4T": { heightMin: 95, heightMax: 105, weightMin: 13, weightMax: 16 },
+                "5T": { heightMin: 100, heightMax: 110, weightMin: 15, weightMax: 18 },
+                "6T": { heightMin: 105, heightMax: 115, weightMin: 16, weightMax: 20 },
+                "7T": { heightMin: 110, heightMax: 120, weightMin: 18, weightMax: 23 },
+                "8T": { heightMin: 115, heightMax: 125, weightMin: 20, weightMax: 25 },
+                "10T": { heightMin: 125, heightMax: 135, weightMin: 24, weightMax: 29 },
+                "12T": { heightMin: 135, heightMax: 145, weightMin: 29, weightMax: 35 },
+                "14T": { heightMin: 145, heightMax: 155, weightMin: 35, weightMax: 42 },
+              };
+              const chart = gender?.value === "women"
+                ? {
+                    S: { heightMin: 148, heightMax: 153, weightMin: 38, weightMax: 43 },
+                    M: { heightMin: 153, heightMax: 155, weightMin: 43, weightMax: 46 },
+                    L: { heightMin: 153, heightMax: 158, weightMin: 46, weightMax: 53 },
+                    XL: { heightMin: 155, heightMax: 162, weightMin: 53, weightMax: 57 },
+                    XXL: { heightMin: 155, heightMax: 166, weightMin: 57, weightMax: 66 },
+                  }
+                : {
+                    S: { heightMin: 160, heightMax: 165, weightMin: 55, weightMax: 60 },
+                    M: { heightMin: 164, heightMax: 169, weightMin: 60, weightMax: 65 },
+                    L: { heightMin: 170, heightMax: 174, weightMin: 66, weightMax: 70 },
+                    XL: { heightMin: 174, heightMax: 176, weightMin: 70, weightMax: 76 },
+                    XXL: { heightMin: 165, heightMax: 177, weightMin: 76, weightMax: 80 },
+                  };
+              const isBottom = type?.value === "pants" || type?.value === "skirt";
+              const circumferenceBySize = isBottom
+                ? { S: 78, M: 85, L: 90, XL: 98, XXL: 105 }
+                : { S: 96, M: 100, L: 104, XL: 108, XXL: 112 };
+              setSizeGuideBySizeId((current) => {
+                const next = { ...current };
+                for (const sizeId of selectedSizeIds) {
+                  const sizeName = sizes.find((size) => size.id === sizeId)?.name.trim().toUpperCase();
+                  if (isChildren) {
+                    const reference = sizeName ? childGuideBySize[sizeName] : undefined;
+                    const numericSize = sizeName && /^\d{2,3}$/.test(sizeName) ? Number(sizeName) : null;
+                    const numericWeight: Record<number, [number, number]> = {
+                      70: [7, 9], 80: [9, 11], 90: [11, 13], 100: [13, 16], 110: [16, 20],
+                      120: [20, 24], 130: [24, 29], 140: [29, 35], 150: [35, 42], 160: [42, 50],
+                    };
+                    const weight = numericSize ? numericWeight[numericSize] : undefined;
+                    const numericReference = numericSize && weight ? { heightMin: numericSize - 5, heightMax: numericSize + 5, weightMin: weight[0], weightMax: weight[1] } : undefined;
+                    const childReference = reference ?? numericReference;
+                    if (!childReference) continue;
+                    const existing = current[sizeId] ?? { sizeId, heightMin: null, heightMax: null, weightMin: null, weightMax: null, bustMin: null, bustMax: null, waistMin: null, waistMax: null, hipMin: null, hipMax: null };
+                    next[sizeId] = { ...existing, ...childReference };
+                    continue;
+                  }
+                  const adultSizeName = sizeName as keyof typeof chart | undefined;
+                  if (!adultSizeName || !chart[adultSizeName]) continue;
+                  const existing = current[sizeId] ?? {
+                    sizeId,
+                    heightMin: null,
+                    heightMax: null,
+                    weightMin: null,
+                    weightMax: null,
+                    bustMin: null,
+                    bustMax: null,
+                    waistMin: null,
+                    waistMax: null,
+                    hipMin: null,
+                    hipMax: null,
+                  };
+                  next[sizeId] = {
+                    ...existing,
+                    ...chart[adultSizeName],
+                    ...(isBottom
+                      ? { waistMin: null, waistMax: circumferenceBySize[adultSizeName as keyof typeof circumferenceBySize] }
+                      : { bustMin: null, bustMax: circumferenceBySize[adultSizeName as keyof typeof circumferenceBySize] }),
+                  };
+                }
+                return next;
+              });
+            }}
+            className="rounded-md border border-[#d8d2c5] px-3 py-2 text-xs hover:bg-white"
+          >
+            Nạp bảng tham khảo phù hợp với danh mục
+          </button>
+        </div>
+        <p className="mt-1 text-xs text-neutral-500">
+          Nạp bảng tham khảo sẽ chọn số đo theo danh mục. Riêng bảng Trẻ em là ước lượng theo nhãn size, không thay thế thông số của nhà cung cấp; hãy đối chiếu sản phẩm trước khi lưu. Có thể nhập thêm số đo vòng khi nhà cung cấp có thông tin.
+        </p>
+        {selectedSizeIds.length ? (
+          <div className="mt-3 overflow-x-auto">
+            <table className="w-full min-w-[1120px] text-left text-xs">
+              <thead>
+                <tr className="border-b border-[#e8e5dc] text-neutral-500">
+                  <th className="p-2">Size</th>
+                  <th className="p-2" colSpan={2}>Chiều cao (cm)</th>
+                  <th className="p-2" colSpan={2}>Cân nặng (kg)</th>
+                  <th className="p-2" colSpan={2}>Vòng ngực</th>
+                  <th className="p-2" colSpan={2}>Vòng lưng</th>
+                  <th className="p-2" colSpan={2}>Vòng hông</th>
+                </tr>
+                <tr className="border-b border-[#e8e5dc] text-neutral-500">
+                  <th className="p-2" />
+                  {["Cao từ", "Cao đến", "Nặng từ", "Nặng đến", "Vòng ngực từ", "Vòng ngực đến", "Vòng lưng từ", "Vòng lưng đến", "Vòng hông từ", "Vòng hông đến"].map((label) => (
+                    <th key={label} className="p-2">{label}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {sizes.filter((size) => selectedSizeIds.includes(size.id)).map((size) => {
+                  const guide = sizeGuideBySizeId[size.id] ?? {
+                    sizeId: size.id,
+                    heightMin: null,
+                    heightMax: null,
+                    weightMin: null,
+                    weightMax: null,
+                    bustMin: null,
+                    bustMax: null,
+                    waistMin: null,
+                    waistMax: null,
+                    hipMin: null,
+                    hipMax: null,
+                  };
+                  const fields = [
+                    ["heightMin", "Chiều cao nhỏ nhất", 40, 250],
+                    ["heightMax", "Chiều cao lớn nhất", 40, 250],
+                    ["weightMin", "Cân nặng nhỏ nhất", 1, 250],
+                    ["weightMax", "Cân nặng lớn nhất", 1, 250],
+                    ["bustMin", "Ngực nhỏ nhất"],
+                    ["bustMax", "Ngực lớn nhất"],
+                    ["waistMin", "Vòng lưng nhỏ nhất"],
+                    ["waistMax", "Vòng lưng lớn nhất"],
+                    ["hipMin", "Hông nhỏ nhất"],
+                    ["hipMax", "Hông lớn nhất"],
+                  ] as const;
+                  return (
+                    <tr key={size.id} className="border-b border-[#e8e5dc] last:border-0">
+                      <th className="p-2 font-medium">{size.name}</th>
+                      {fields.map(([field, label, minValue, maxValue]) => (
+                        <td key={field} className="p-1">
+                          <input
+                            type="number"
+                            min={minValue ?? 20}
+                            max={maxValue ?? 250}
+                            step={0.1}
+                            aria-label={`${size.name}: ${label}${field[0].startsWith("weight") ? " (kg)" : " (cm)"}`}
+                            value={guide[field] ?? ""}
+                            onChange={(event) => {
+                              const value = event.target.value === "" ? null : Number(event.target.value);
+                              setSizeGuideBySizeId((current) => ({
+                                ...current,
+                                [size.id]: { ...guide, [field]: value },
+                              }));
+                            }}
+                            className={`${inputClass} min-w-20 px-2`}
+                          />
+                        </td>
+                      ))}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <p className="mt-3 text-xs text-amber-700">Chọn size cho sản phẩm để nhập bảng số đo.</p>
         )}
       </section>
       <Field label="Tên sản phẩm" htmlFor="p-name" required className="sm:col-span-2">

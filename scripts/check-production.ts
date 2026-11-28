@@ -49,6 +49,7 @@ async function main() {
     "DB_HOST", "DB_PORT", "DB_USER", "DB_PASSWORD", "DB_NAME", "SESSION_SECRET",
     "SITE_URL", "BANK_NAME", "BANK_ACCOUNT_NO", "BANK_ACCOUNT_NAME",
     "VNPAY_ENVIRONMENT", "VNPAY_TMN_CODE", "VNPAY_HASH_SECRET",
+    "RESEND_API_KEY", "EMAIL_FROM",
   ];
   const missing = required.filter((key) => !process.env[key]?.trim());
   if (missing.length) throw new Error(`Missing production variables: ${missing.join(", ")}`);
@@ -90,18 +91,54 @@ async function main() {
     const hasBroadGrant = grants.some((grant) => grant.includes("ON *.*") && !grant.includes("USAGE ON *.*"));
     if (!hasScopedGrant || hasBroadGrant) throw new Error("MySQL account must have grants scoped to DB_NAME, without database-wide privileges.");
 
-    const [adminRows] = await connection.execute<mysql.RowDataPacket[]>("SELECT COUNT(*) AS total FROM users WHERE role = 'admin'");
-    if (Number(adminRows[0].total) < 1) throw new Error("No admin account exists in the configured database.");
+    const [adminRows] = await connection.execute<mysql.RowDataPacket[]>("SELECT COUNT(*) AS total FROM users WHERE role = 'admin' AND is_active = 1");
+    if (Number(adminRows[0].total) < 1) throw new Error("No active admin account exists in the configured database.");
 
     const [tableRows] = await connection.execute<mysql.RowDataPacket[]>(
       `SELECT table_name FROM information_schema.tables
-       WHERE table_schema = ? AND table_name IN ('orders','coupons','reviews','wishlists','product_variants','product_colors')`,
+       WHERE table_schema = ? AND table_name IN ('orders','coupons','reviews','wishlists','product_variants','product_colors','loyalty_points','password_reset_tokens','store_settings','order_status_history','customer_order_requests')`,
       [dbName],
     );
     const tables = new Set(tableRows.map((row) => String(row.table_name)));
-    const requiredTables = ["orders", "coupons", "reviews", "wishlists", "product_variants", "product_colors"];
+    const requiredTables = ["orders", "coupons", "reviews", "wishlists", "product_variants", "product_colors", "loyalty_points", "password_reset_tokens", "store_settings", "order_status_history", "customer_order_requests"];
     const missingTables = requiredTables.filter((table) => !tables.has(table));
-    if (missingTables.length) throw new Error(`Missing expected MySQL tables: ${missingTables.join(", ")}`);
+    if (missingTables.length) throw new Error(`Missing expected MySQL tables: ${missingTables.join(", ")}. Run migration 021 for order tracking and customer requests.`);
+
+    const [featureColumns] = await connection.execute<mysql.RowDataPacket[]>(
+      `SELECT table_name, column_name FROM information_schema.columns
+       WHERE table_schema = ? AND ((table_name = 'users' AND column_name IN ('membership_tier','date_of_birth')) OR (table_name = 'coupons' AND column_name = 'user_id') OR (table_name = 'products' AND column_name = 'size_guide'))`,
+      [dbName],
+    );
+    const columns = new Set(featureColumns.map((row) => `${row.table_name}.${row.column_name}`));
+    const missingColumns = ["users.membership_tier", "users.date_of_birth", "coupons.user_id", "products.size_guide"].filter((name) => !columns.has(name));
+    if (missingColumns.length) throw new Error(`Missing feature migration columns; run migrations 016–017 and 020: ${missingColumns.join(", ")}`);
+
+    const [adultGuideRows] = await connection.execute<mysql.RowDataPacket[]>(
+      `SELECT COUNT(*) AS missing FROM products p
+       JOIN categories c ON c.id = p.category_id
+       WHERE c.slug <> 'tre-em' AND p.product_type IN ('shirt','pants','dress','jacket','skirt')
+         AND EXISTS (SELECT 1 FROM product_variants pv JOIN sizes s ON s.id = pv.size_id
+           WHERE pv.product_id = p.id AND UPPER(s.name) IN ('S','M','L','XL','XXL'))
+         AND (p.size_guide IS NULL OR JSON_LENGTH(p.size_guide) = 0)`,
+    );
+    const missingAdultGuides = Number(adultGuideRows[0]?.missing ?? 0);
+    if (missingAdultGuides) throw new Error(`${missingAdultGuides} adult apparel product(s) have no size guide; run migration 019 or enter the guide in Admin / Products.`);
+
+    const [childrenGuideRows] = await connection.execute<mysql.RowDataPacket[]>(
+      `SELECT COUNT(*) AS missing FROM products p
+       JOIN categories c ON c.id = p.category_id
+       WHERE c.slug = 'tre-em' AND p.product_type IN ('shirt','pants','dress','jacket','skirt')
+         AND (p.size_guide IS NULL OR JSON_LENGTH(p.size_guide) = 0)`,
+    );
+    const missingChildrenGuides = Number(childrenGuideRows[0]?.missing ?? 0);
+    if (missingChildrenGuides) throw new Error(`${missingChildrenGuides} children's apparel product(s) have no size guide; run migration 022 or enter the guide in Admin / Products.`);
+
+    const [settingRows] = await connection.execute<mysql.RowDataPacket[]>(
+      "SELECT tagline, store_address, return_policy FROM store_settings WHERE id = 1 LIMIT 1",
+    );
+    const damagedText = settingRows[0] && [settingRows[0].tagline, settingRows[0].store_address, settingRows[0].return_policy]
+      .some((value) => String(value).includes("\uFFFD") || (String(value).match(/[A-Za-zÀ-ỹ]\?{1,2}[A-Za-zÀ-ỹ]/gu)?.length ?? 0) >= 2);
+    if (damagedText) throw new Error("Store settings contain damaged Vietnamese text; apply migration 018_repair_store_settings_text.sql.");
 
     const [checkRows] = await connection.execute<mysql.RowDataPacket[]>(
       `SELECT constraint_name FROM information_schema.table_constraints

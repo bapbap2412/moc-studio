@@ -265,6 +265,16 @@ export function CustomersManager({
               className={inputClass}
             />
           </Field>
+          <Field label="Ngày sinh" htmlFor="c-date-of-birth" hint="Không bắt buộc; dùng để cấp voucher sinh nhật.">
+            <input
+              id="c-date-of-birth"
+              name="date_of_birth"
+              type="date"
+              max={new Date().toISOString().slice(0, 10)}
+              defaultValue={editing?.date_of_birth ?? ""}
+              className={inputClass}
+            />
+          </Field>
           <Field
             label={editing ? "Mật khẩu mới" : "Mật khẩu"}
             htmlFor="c-password"

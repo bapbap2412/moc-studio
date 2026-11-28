@@ -4,6 +4,7 @@ import { ProductsManager } from "@/components/admin/products-manager";
 import pool from "@/lib/db";
 import type { AdminCategory, AdminProduct, AdminProductVariant } from "@/lib/admin-types";
 import type { Color, Size } from "@/lib/data";
+import { parseSizeGuide } from "@/lib/size-recommendation";
 
 const PAGE_SIZE = 25;
 
@@ -20,7 +21,7 @@ async function getProducts(search: string, requestedPage: number): Promise<{ pro
     const page = Math.min(Math.max(1, requestedPage), pageCount);
     const [rows] = await pool.query<RowDataPacket[]>(
       `SELECT
-        p.id, p.name, p.slug, p.category_id, p.product_type, p.description, p.base_price, p.sale_price,
+        p.id, p.name, p.slug, p.category_id, p.product_type, p.description, p.size_guide, p.base_price, p.sale_price,
         p.gender, p.status, p.is_featured, p.is_new,
         c.name AS category_name,
         (SELECT pi.url FROM product_images pi WHERE pi.product_id = p.id ORDER BY pi.sort_order, pi.id LIMIT 1) AS image_url,
@@ -68,6 +69,7 @@ async function getProducts(search: string, requestedPage: number): Promise<{ pro
       category_name: r.category_name ?? null,
       product_type: r.product_type ?? "other",
       description: r.description ?? null,
+      size_guide: parseSizeGuide(r.size_guide),
       base_price: Number(r.base_price),
       sale_price: r.sale_price === null ? null : Number(r.sale_price),
       gender: r.gender ?? "unisex",
@@ -99,9 +101,9 @@ async function getProductSummary() {
 async function getCategories(): Promise<AdminCategory[]> {
   try {
     const [rows] = await pool.query<RowDataPacket[]>(
-      "SELECT id, name FROM categories ORDER BY sort_order, name",
+      "SELECT id, name, slug FROM categories ORDER BY sort_order, name",
     );
-    return rows.map((r) => ({ id: Number(r.id), name: r.name }));
+    return rows.map((r) => ({ id: Number(r.id), name: String(r.name), slug: String(r.slug) }));
   } catch (error) {
     console.error("Admin categories error:", error);
     return [];

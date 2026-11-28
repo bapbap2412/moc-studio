@@ -8,8 +8,8 @@ export const metadata: Metadata = {
 
 const tiers = [
   { name: 'Hội viên Member', points: '< 3.000 điểm tích lũy', birthday: '100.000 VNĐ', upgrade: '—' },
-  { name: 'Hội viên Silver', points: '3.000 – 5.000 điểm tích lũy', birthday: '200.000 VNĐ', upgrade: '200.000 VNĐ' },
-  { name: 'Hội viên Gold', points: '5.000 – 10.000 điểm tích lũy', birthday: '300.000 VNĐ', upgrade: '300.000 VNĐ' },
+  { name: 'Hội viên Silver', points: '3.000 – 4.999 điểm tích lũy', birthday: '200.000 VNĐ', upgrade: '200.000 VNĐ' },
+  { name: 'Hội viên Gold', points: '5.000 – 9.999 điểm tích lũy', birthday: '300.000 VNĐ', upgrade: '300.000 VNĐ' },
   { name: 'Hội viên Diamond', points: 'Từ 10.000 điểm tích lũy', birthday: '500.000 VNĐ', upgrade: '500.000 VNĐ' },
 ]
 
@@ -51,22 +51,22 @@ export default function LoyaltyPolicyPage() {
                 <tr className="bg-secondary/60"><th className="border border-foreground/70 px-3 py-3 text-left">Voucher sinh nhật</th>{tiers.map((tier) => <td key={tier.name} className="border border-foreground/70 px-3 py-3">{tier.birthday}</td>)}</tr>
                 <tr><th className="border border-foreground/70 px-3 py-3 text-left">Ưu đãi độc quyền</th>{tiers.map((tier) => <td key={tier.name} aria-label={`Có ưu đãi cho ${tier.name}`} className="border border-foreground/70 px-3 py-3">♥</td>)}</tr>
                 <tr className="bg-secondary/60"><th className="border border-foreground/70 px-3 py-3 text-left">Quà tặng đặc biệt</th>{tiers.map((tier, index) => <td key={tier.name} className="border border-foreground/70 px-3 py-3">{index >= 2 ? '♥' : '—'}</td>)}</tr>
-                <tr><th className="border border-foreground/70 px-3 py-3 text-left">Ưu đãi tích điểm ngày memberday</th>{tiers.map((tier) => <td key={tier.name} className="border border-foreground/70 px-3 py-3">♥</td>)}</tr>
+                <tr><th className="border border-foreground/70 px-3 py-3 text-left">Tích điểm ngày Member Day</th>{tiers.map((tier) => <td key={tier.name} className="border border-foreground/70 px-3 py-3">x2 điểm vào ngày 15 hằng tháng</td>)}</tr>
                 <tr className="bg-secondary/60"><th className="border border-foreground/70 px-3 py-3 text-left">Voucher lên hạng</th>{tiers.map((tier) => <td key={tier.name} className="border border-foreground/70 px-3 py-3">{tier.upgrade}</td>)}</tr>
               </tbody>
             </table>
           </div>
           <ul className="mt-4 list-disc space-y-2 pl-6">
-            <li>Voucher sinh nhật và voucher lên hạng là mã riêng, có giá trị trong 30 ngày và được gửi qua số điện thoại hoặc email đã đăng ký.</li>
-            <li>Quà tặng, ưu đãi độc quyền và ưu đãi tích điểm được áp dụng theo thể lệ từng chương trình MỘC triển khai.</li>
+            <li>Voucher sinh nhật được cấp một lần mỗi năm trong tháng sinh nhật, theo hạng hiện tại; mã voucher hiển thị trong tài khoản và có hiệu lực 30 ngày. Hãy cập nhật ngày sinh trong hồ sơ.</li>
+            <li>Voucher lên hạng là mã riêng, dùng một lần và có hiệu lực 30 ngày. Ưu đãi độc quyền và quà tặng đặc biệt áp dụng theo thể lệ từng chương trình MỘC công bố.</li>
           </ul>
         </section>
 
         <section aria-labelledby="loyalty-maintenance">
           <h2 id="loyalty-maintenance" className="font-semibold text-foreground">2. Xét hạng và duy trì hạng thành viên</h2>
           <ul className="mt-3 list-disc space-y-2 pl-6">
-            <li>Thành viên tích lũy điểm theo giá trị đơn hàng. Khi đạt điều kiện của hạng tiếp theo, khách hàng được xét nâng hạng.</li>
-            <li>Thời gian duy trì hạng là 365 ngày. Điểm hết hạn được trừ khỏi tổng điểm khi xét hạng lại.</li>
+            <li>Thành viên nhận 1 điểm cho mỗi 1.000 VNĐ giá trị sản phẩm trong đơn đã giao và thanh toán; đơn được tạo vào ngày 15 hằng tháng nhận gấp đôi điểm. Khi đạt điều kiện của hạng tiếp theo, khách hàng được xét nâng hạng.</li>
+            <li>Điểm hết hạn sau 365 ngày. Hạng và điểm khả dụng được tính lại khi khách mở trang tài khoản hoặc khi có giao dịch điểm mới.</li>
           </ul>
         </section>
         <p className="text-xs">Chính sách áp dụng tại hệ thống MỘC Studio. Quyền lợi theo hạng được thực hiện theo điều kiện và thời gian của từng chương trình.</p>

@@ -20,7 +20,7 @@ export default async function ShippingPaymentPage() {
         <ul className="mt-2 list-disc space-y-2 pl-5 text-sm leading-relaxed text-muted-foreground">
           <li>Thanh toán khi nhận hàng (COD).</li>
           <li>Chuyển khoản ngân hàng theo thông tin hiển thị sau khi đặt hàng; ghi mã đơn trong nội dung chuyển khoản.</li>
-          <li>VNPay hỗ trợ thanh toán qua thẻ, tài khoản ngân hàng và QR. Đơn chỉ được xác nhận đã thanh toán sau khi máy chủ xác minh IPN có chữ ký hợp lệ.</li>
+          <li>SePay hỗ trợ thanh toán qua thẻ, tài khoản ngân hàng và QR. Đơn chỉ được xác nhận đã thanh toán sau khi máy chủ xác minh IPN có chữ ký hợp lệ.</li>
         </ul>
       </section>
       <section className="mt-8">
@@ -28,7 +28,7 @@ export default async function ShippingPaymentPage() {
         <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-muted-foreground">{settings.returnPolicy}</p>
       </section>
       <p className="mt-8 text-xs text-muted-foreground">
-        Đơn chuyển khoản chỉ được xác nhận sau khi cửa hàng đối soát. Trạng thái VNPay chỉ được cập nhật từ IPN đã xác thực.
+        Đơn chuyển khoản chỉ được xác nhận sau khi cửa hàng đối soát. Trạng thái SePay chỉ được cập nhật từ IPN đã xác thực.
       </p>
     </main>
   );

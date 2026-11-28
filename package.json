@@ -7,7 +7,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "test": "tsc --target es2022 --module commonjs --moduleResolution node --esModuleInterop --skipLibCheck --outDir .test-build tests/critical-rules.test.ts lib/critical-rules.ts lib/format.ts && node .test-build/tests/critical-rules.test.js",
+    "test": "tsc --target es2022 --module commonjs --moduleResolution node --esModuleInterop --skipLibCheck --outDir .test-build tests/critical-rules.test.ts tests/size-recommendation.test.ts tests/loyalty.test.ts tests/store-settings-text.test.ts lib/critical-rules.ts lib/size-recommendation.ts lib/size-types.ts lib/loyalty.ts lib/store-settings-text.ts lib/format.ts && node .test-build/tests/critical-rules.test.js && node .test-build/tests/size-recommendation.test.js && node .test-build/tests/loyalty.test.js && node .test-build/tests/store-settings-text.test.js",
     "test:integration": "node tests/integration/run.mjs",
     "check:production": "tsx scripts/check-production.ts"
   },

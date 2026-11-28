@@ -9,11 +9,12 @@ import { effectivePrice, type Product } from '@/lib/data'
 import { formatPrice } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { WishlistButton } from '@/components/product/wishlist-button'
+import { SizeAssistant } from '@/components/product/size-assistant'
 
 export function ProductPurchase({ product, shippingFee, freeShippingThreshold, returnDays }: { product: Product; shippingFee: number; freeShippingThreshold: number; returnDays: number }) {
   const { addItem } = useCart()
   const pathname = usePathname()
-  const [colorId, setColorId] = useState(product.colorIds[0])
+  const [colorId, setColorId] = useState<number | null>(product.colorIds[0] ?? null)
   const [sizeId, setSizeId] = useState<number | null>(product.sizeIds.length === 1 ? product.sizeIds[0] : null)
   const [quantity, setQuantity] = useState(1)
   const [added, setAdded] = useState(false)
@@ -45,7 +46,7 @@ export function ProductPurchase({ product, shippingFee, freeShippingThreshold, r
         return
       }
     } catch {
-      setError('KhÃ´ng thá»ƒ kiá»ƒm tra Ä‘Äƒng nháº­p. Vui lÃ²ng thá»­ láº¡i.')
+      setError('Không thể kiểm tra đăng nhập. Vui lòng thử lại.')
       return
     }
 
@@ -112,12 +113,7 @@ export function ProductPurchase({ product, shippingFee, freeShippingThreshold, r
       </fieldset>
 
       <fieldset>
-        <div className="flex items-center justify-between">
-          <legend className="text-sm">Kích cỡ</legend>
-          <Link href="/huong-dan-chon-size" className="text-xs underline underline-offset-4 text-muted-foreground hover:text-foreground">
-            Hướng dẫn chọn size
-          </Link>
-        </div>
+        <legend className="text-sm">Kích cỡ</legend>
         <div className="mt-3 flex flex-wrap gap-2">
           {product.sizeIds.map((id) => {
             const s = product.sizeOptions.find((item) => item.id === id)
@@ -144,6 +140,11 @@ export function ProductPurchase({ product, shippingFee, freeShippingThreshold, r
             )
           })}
         </div>
+        <SizeAssistant
+          productName={product.name}
+          productSlug={product.slug}
+          colorId={colorId}
+        />
         <p className="mt-2 min-h-5 text-xs" aria-live="polite">
           {error ? (
             <span className="text-destructive">{error}</span>

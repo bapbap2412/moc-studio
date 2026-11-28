@@ -132,6 +132,11 @@ try {
     "scripts/013_add_review_visibility.sql",
     "scripts/014_create_store_settings.sql",
     "scripts/015_admin_operations.sql",
+    "scripts/016_add_product_size_guides.sql",
+    "scripts/017_password_reset_loyalty.sql",
+    "scripts/018_repair_store_settings_text.sql",
+    "scripts/019_populate_apparel_size_guides.sql",
+    "scripts/020_add_customer_birthdays.sql",
   ]) await applySqlFile(testConnection, file);
 
   const customerId = id();
@@ -141,10 +146,15 @@ try {
   await testConnection.execute("INSERT INTO users (id,email,password_hash,full_name,phone,role) VALUES (?,?,?,?,?,'admin')", [adminId, adminEmail, passwordHash, "Integration Admin", "0901234568"]);
 
   const productId = id();
+  const productSlug = `integration-${dbName}`;
+  const sizeGuide = [
+    { sizeId: 1, bustMin: 76, bustMax: 80, waistMin: 60, waistMax: 64, hipMin: null, hipMax: null },
+    { sizeId: 2, bustMin: 80, bustMax: 84, waistMin: 64, waistMax: 68, hipMin: null, hipMax: null },
+  ];
   await testConnection.execute(
-    `INSERT INTO products (id,category_id,product_type,name,slug,description,base_price,sale_price,gender,status,is_featured,is_new)
-     VALUES (?,1,'shirt','Integration Product',?,'Integration fixture',120000,100000,'unisex','active',0,0)`,
-    [productId, `integration-${dbName}`],
+    `INSERT INTO products (id,category_id,product_type,name,slug,description,size_guide,base_price,sale_price,gender,status,is_featured,is_new)
+     VALUES (?,1,'shirt','Integration Product',?,'Integration fixture',?,120000,100000,'unisex','active',0,0)`,
+    [productId, productSlug, JSON.stringify(sizeGuide)],
   );
   const variants = Object.fromEntries(["coupon", "race", "bank", "wallet"].map((name) => [name, id()]));
   for (const [index, [name, variantId]] of Object.entries(variants).entries()) {
@@ -168,6 +178,7 @@ try {
     DB_PASSWORD: password,
     DB_NAME: dbName,
     SESSION_SECRET: "integration-test-secret-that-is-longer-than-thirty-two-characters",
+    GEMINI_API_KEY: "",
     BANK_NAME: "Test Bank",
     BANK_ACCOUNT_NO: "000111222333",
     BANK_ACCOUNT_NAME: "MOC TEST ACCOUNT",
@@ -186,12 +197,56 @@ try {
   });
   await waitForApp();
 
+  log("Product size assistant");
+  const productPage = await fetch(`${baseUrl}/san-pham/${productSlug}`);
+  assert.equal(productPage.status, 200);
+  const productHtml = await productPage.text();
+  assert.ok(productHtml.includes("Tư vấn size"));
+  assert.ok(productHtml.includes("Integration Product"));
+  ok("product-specific size chart loads on the product detail page");
+  const crossOriginAssistant = await fetch(`${baseUrl}/api/size-assistant`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Origin: "https://attacker.example" },
+    body: JSON.stringify({ slug: productSlug, colorId: 1, message: "Tư vấn size" }),
+  });
+  assert.equal(crossOriginAssistant.status, 403);
+  const invalidAssistantInput = await fetch(`${baseUrl}/api/size-assistant`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Origin: baseUrl },
+    body: JSON.stringify({ slug: productSlug, colorId: 1, message: "" }),
+  });
+  assert.equal(invalidAssistantInput.status, 400);
+  const unconfiguredAssistant = await fetch(`${baseUrl}/api/size-assistant`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Origin: baseUrl },
+    body: JSON.stringify({ slug: productSlug, colorId: 1, message: "Ngực 82, eo 66 cm", history: [] }),
+  });
+  assert.equal(unconfiguredAssistant.status, 503);
+  assert.match((await unconfiguredAssistant.json()).error, /GEMINI_API_KEY/);
+  ok("size assistant rejects cross-origin/invalid requests and reports missing AI configuration");
+
   log("Login and admin access");
   const badLogin = await login(customerEmail, "wrong-password");
   assert.equal(badLogin.response.status, 401);
   const customerLogin = await login(customerEmail);
   assert.equal(customerLogin.response.status, 200);
   assert.ok(customerLogin.cookie);
+  const mergedCart = await fetch(`${baseUrl}/api/cart`, {
+    method: "PUT",
+    headers: { Cookie: customerLogin.cookie, Origin: baseUrl, "Content-Type": "application/json" },
+    body: JSON.stringify({ items: [{ variantId: variants.coupon, quantity: 2 }] }),
+  });
+  assert.equal(mergedCart.status, 200, await mergedCart.clone().text());
+  assert.equal((await mergedCart.json()).items[0].quantity, 2);
+  const mergeEmptyLocalCart = await fetch(`${baseUrl}/api/cart`, {
+    method: "PUT",
+    headers: { Cookie: customerLogin.cookie, Origin: baseUrl, "Content-Type": "application/json" },
+    body: JSON.stringify({ merge: true, items: [] }),
+  });
+  assert.equal((await mergeEmptyLocalCart.json()).items[0].variantId, variants.coupon);
+  const cartRead = await fetch(`${baseUrl}/api/cart`, { headers: { Cookie: customerLogin.cookie } });
+  assert.equal((await cartRead.json()).items[0].variantId, variants.coupon);
+  ok("signed-in cart is stored in MySQL and restored from the account cart");
   const customerAdminPage = await fetch(`${baseUrl}/admin`, { headers: { Cookie: customerLogin.cookie }, redirect: "manual" });
   assert.equal(customerAdminPage.status, 307);
   const forbiddenUpload = await fetch(`${baseUrl}/api/admin/products/upload-image`, { method: "POST", headers: { Cookie: customerLogin.cookie, Origin: baseUrl }, body: new FormData() });

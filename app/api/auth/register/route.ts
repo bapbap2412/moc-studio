@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import bcrypt from "bcryptjs";
 import pool from "@/lib/db";
 import { EMAIL_REGEX, PHONE_REGEX } from "@/lib/admin-server";
+import { isValidDateOfBirth } from "@/lib/loyalty";
 
 export const runtime = "nodejs";
 
@@ -25,6 +26,8 @@ export async function POST(request: Request) {
       typeof body.phone === "string"
         ? body.phone.trim()
         : "";
+
+    const dateOfBirth = typeof body.date_of_birth === "string" ? body.date_of_birth.trim() : "";
 
     const password =
       typeof body.password === "string"
@@ -59,6 +62,10 @@ export async function POST(request: Request) {
       );
     }
 
+    if (dateOfBirth && !isValidDateOfBirth(dateOfBirth)) {
+      return NextResponse.json({ message: "Ngày sinh không hợp lệ hoặc đang ở tương lai." }, { status: 400 });
+    }
+
     if (
       password.length < 8 ||
       Buffer.byteLength(password, "utf8") > 72
@@ -89,9 +96,9 @@ export async function POST(request: Request) {
 
     await pool.execute(
       `INSERT INTO users
-        (id, email, password_hash, full_name, phone, role)
-       VALUES (?, ?, ?, ?, ?, 'customer')`,
-      [id, email, passwordHash, fullName, phone]
+        (id, email, password_hash, full_name, phone, date_of_birth, role)
+       VALUES (?, ?, ?, ?, ?, ?, 'customer')`,
+      [id, email, passwordHash, fullName, phone, dateOfBirth || null]
     );
 
     return NextResponse.json(
