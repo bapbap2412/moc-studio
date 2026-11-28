@@ -17,7 +17,7 @@ export async function CategoryGrid() {
       <ul className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {categories.map((cat) => (
           <li key={cat.id}>
-            <Link href={`/san-pham?category=${cat.slug}`} className="group relative block aspect-[4/5] overflow-hidden">
+            <Link href={`/san-pham?category=${cat.slug}`} className="group relative block aspect-[4/5] overflow-hidden rounded-2xl md:rounded-3xl">
               <Image
                 src={cat.imageUrl}
                 alt=""

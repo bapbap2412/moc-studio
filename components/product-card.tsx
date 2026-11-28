@@ -12,7 +12,7 @@ export function ProductCard({ product, priority = false }: { product: Product; p
   return (
     <article className="group relative">
       <Link href={`/san-pham/${product.slug}`} className="block">
-        <div className="relative aspect-[3/4] overflow-hidden bg-muted">
+        <div className="relative aspect-[3/4] overflow-hidden rounded-2xl bg-muted md:rounded-3xl">
           <Image
             src={product.imageUrl}
             alt={product.name}

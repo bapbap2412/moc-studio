@@ -26,7 +26,7 @@ export function Hero() {
 
   return (
     <section
-      className="relative isolate flex min-h-[78svh] items-end overflow-hidden"
+      className="relative isolate mx-3 mt-4 flex min-h-[72svh] items-end overflow-hidden rounded-[1.75rem] md:mx-6 md:mt-6 md:min-h-[78svh] md:rounded-[2.25rem]"
       aria-roledescription="carousel"
       aria-label="Ảnh giới thiệu MỘC Studio"
     >
@@ -55,14 +55,14 @@ export function Hero() {
         <div className="mt-8 flex flex-wrap gap-3">
           <Link
             href="/san-pham?category=nu"
-            className="inline-flex h-12 items-center gap-2 bg-background px-7 text-sm font-medium text-foreground transition-colors hover:bg-background/90"
+            className="inline-flex h-12 items-center gap-2 rounded-full bg-background px-7 text-sm font-medium text-foreground transition-colors hover:bg-background/90"
           >
             Mua đồ nữ
             <ArrowRight className="size-4" aria-hidden="true" />
           </Link>
           <Link
             href="/san-pham?category=nam"
-            className="inline-flex h-12 items-center gap-2 border border-primary-foreground/70 px-7 text-sm font-medium transition-colors hover:bg-primary-foreground/10"
+            className="inline-flex h-12 items-center gap-2 rounded-full border border-primary-foreground/70 px-7 text-sm font-medium transition-colors hover:bg-primary-foreground/10"
           >
             Mua đồ nam
           </Link>

@@ -4,7 +4,7 @@ import Link from 'next/link'
 export function BrandStory() {
   return (
     <section aria-labelledby="story-heading" className="mx-auto max-w-7xl px-4 pt-24 md:px-8">
-      <div className="grid items-center gap-10 bg-secondary md:grid-cols-2">
+      <div className="grid items-center gap-10 overflow-hidden rounded-3xl bg-secondary md:grid-cols-2">
         <div className="relative aspect-[4/5] md:aspect-auto md:h-full md:min-h-[520px]">
           <Image
             src="/images/cat-accessories.png"
@@ -25,7 +25,7 @@ export function BrandStory() {
           </p>
           <Link
             href="/san-pham"
-            className="mt-8 inline-flex h-12 items-center bg-primary px-7 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/85"
+            className="mt-8 inline-flex h-12 items-center rounded-full bg-primary px-7 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/85"
           >
             Khám phá bộ sưu tập
           </Link>
