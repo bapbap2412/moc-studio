@@ -29,6 +29,8 @@ export const viewport: Viewport = {
   themeColor: '#f6f2ec',
 }
 
+export const dynamic = 'force-dynamic'
+
 export default async function RootLayout({
   children,
 }: Readonly<{

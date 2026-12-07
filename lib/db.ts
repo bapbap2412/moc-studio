@@ -1,6 +1,8 @@
 
 import mysql from "mysql2/promise";
 
+const ca = process.env.DB_SSL_CA?.replace(/\\n/g, "\n").trim();
+
 const pool = mysql.createPool({
   host: process.env.DB_HOST,
   port: Number(process.env.DB_PORT || 4000),
@@ -9,7 +11,8 @@ const pool = mysql.createPool({
   database: process.env.DB_NAME || "moc_studio",
 
   ssl: {
-    ca: process.env.DB_SSL_CA,
+    ca: ca || undefined,
+    minVersion: "TLSv1.2",
     rejectUnauthorized: true,
   },
 

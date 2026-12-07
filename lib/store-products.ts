@@ -15,6 +15,73 @@ import { PRODUCT_TYPES } from "@/lib/product-types";
 import type { Category, Color, Size } from "@/lib/data";
 import { parseSizeGuide } from "@/lib/size-recommendation";
 
+const PRODUCT_SELECT = `SELECT p.id, p.category_id, p.product_type, p.name, p.slug, p.description, p.size_guide,
+  p.material, p.care_instructions, p.base_price, p.sale_price, p.gender,
+  p.is_featured, p.is_new,
+  (SELECT AVG(r.rating) FROM reviews r WHERE r.product_id = p.id AND r.is_visible = 1) AS review_rating,
+  (SELECT COUNT(*) FROM reviews r WHERE r.product_id = p.id AND r.is_visible = 1) AS review_count,
+  (SELECT pi.url FROM product_images pi WHERE pi.product_id = p.id ORDER BY pi.sort_order, pi.id LIMIT 1) AS image_url
+ FROM products p`;
+
+const VARIANT_SELECT = `SELECT pv.id, pv.product_id, pv.color_id, pv.size_id, pv.sku, pv.stock_quantity,
+  c.name AS color_name, c.hex_code, s.name AS size_name, s.sort_order
+ FROM product_variants pv
+ JOIN colors c ON c.id = pv.color_id
+ JOIN sizes s ON s.id = pv.size_id`;
+
+function mapStoreProductRows(rows: ProductRow[], variantRows: RowDataPacket[]): Product[] {
+  const variantsByProduct = new Map<string, Product["variants"]>();
+  const variantsRowsByProduct = new Map<string, RowDataPacket[]>();
+  for (const row of variantRows) {
+    const productId = String(row.product_id);
+    const variants = variantsByProduct.get(productId) ?? [];
+    variants.push({
+      id: String(row.id),
+      colorId: Number(row.color_id),
+      sizeId: Number(row.size_id),
+      sku: String(row.sku),
+      stockQuantity: Number(row.stock_quantity),
+    });
+    variantsByProduct.set(productId, variants);
+    const productRows = variantsRowsByProduct.get(productId) ?? [];
+    productRows.push(row);
+    variantsRowsByProduct.set(productId, productRows);
+  }
+
+  return rows.map((row) => {
+    const productId = String(row.id);
+    const variants = variantsByProduct.get(productId) ?? [];
+    const productVariantRows = variantsRowsByProduct.get(productId) ?? [];
+    const validType = Object.prototype.hasOwnProperty.call(PRODUCT_TYPES, row.product_type)
+      ? row.product_type as ProductType
+      : "other";
+    return {
+      id: productId,
+      categoryId: Number(row.category_id),
+      productType: validType,
+      name: row.name,
+      slug: row.slug,
+      description: row.description ?? "",
+      material: row.material ?? "",
+      careInstructions: row.care_instructions ?? "",
+      basePrice: Number(row.base_price),
+      salePrice: row.sale_price === null ? null : Number(row.sale_price),
+      gender: row.gender,
+      isFeatured: Boolean(Number(row.is_featured)),
+      isNew: Boolean(Number(row.is_new)),
+      imageUrl: row.image_url ?? "/placeholder.svg",
+      colorIds: [...new Set(variants.map((variant) => variant.colorId))],
+      sizeIds: [...new Set(variants.map((variant) => variant.sizeId))],
+      variants,
+      sizeGuide: parseSizeGuide(row.size_guide),
+      colorOptions: [...new Map(productVariantRows.map((v) => [Number(v.color_id), { id: Number(v.color_id), name: String(v.color_name), hexCode: String(v.hex_code) }])).values()],
+      sizeOptions: [...new Map(productVariantRows.map((v) => [Number(v.size_id), { id: Number(v.size_id), name: String(v.size_name), sortOrder: Number(v.sort_order) }])).values()],
+      rating: Number(row.review_rating ?? 0),
+      reviewCount: Number(row.review_count ?? 0),
+    };
+  });
+}
+
 export async function getStoreCatalog(): Promise<{ categories: Category[]; colors: Color[]; sizes: Size[] }> {
   try {
     const [[categoryRows], [colorRows], [sizeRows]] = await Promise.all([
@@ -34,8 +101,17 @@ export async function getStoreCatalog(): Promise<{ categories: Category[]; color
 }
 
 export async function getStoreCategoryById(id: number) {
-  const catalog = await getStoreCatalog();
-  return catalog.categories.find((category) => category.id === id);
+  try {
+    const [rows] = await pool.execute<RowDataPacket[]>(
+      "SELECT id, name, slug, description, image_url FROM categories WHERE id = ? LIMIT 1",
+      [id],
+    );
+    const row = rows[0];
+    return row ? { id: Number(row.id), name: String(row.name), slug: String(row.slug), description: String(row.description ?? ""), imageUrl: String(row.image_url ?? "/placeholder.svg") } : undefined;
+  } catch (error) {
+    console.error("Store category query error:", error);
+    return categories.find((category) => category.id === id);
+  }
 }
 
 type ProductRow = RowDataPacket & {
@@ -61,74 +137,17 @@ type ProductRow = RowDataPacket & {
 export async function getStoreProducts(): Promise<Product[]> {
   try {
     const [rows] = await pool.query<ProductRow[]>(
-      `SELECT p.id, p.category_id, p.product_type, p.name, p.slug, p.description, p.size_guide,
-        p.material, p.care_instructions, p.base_price, p.sale_price, p.gender,
-        p.is_featured, p.is_new,
-        (SELECT AVG(r.rating) FROM reviews r WHERE r.product_id = p.id AND r.is_visible = 1) AS review_rating,
-        (SELECT COUNT(*) FROM reviews r WHERE r.product_id = p.id AND r.is_visible = 1) AS review_count,
-        (SELECT pi.url FROM product_images pi WHERE pi.product_id = p.id ORDER BY pi.sort_order, pi.id LIMIT 1) AS image_url
-       FROM products p
-       WHERE p.status = 'active'
-       ORDER BY p.created_at DESC`,
+      `${PRODUCT_SELECT} WHERE p.status = 'active' ORDER BY p.created_at DESC`,
     );
     if (rows.length === 0) return [];
 
     const ids = rows.map((row) => String(row.id));
     const placeholders = ids.map(() => "?").join(", ");
     const [variantRows] = await pool.query<RowDataPacket[]>(
-      `SELECT pv.id, pv.product_id, pv.color_id, pv.size_id, pv.sku, pv.stock_quantity,
-        c.name AS color_name, c.hex_code, s.name AS size_name, s.sort_order
-       FROM product_variants pv
-       JOIN colors c ON c.id = pv.color_id
-       JOIN sizes s ON s.id = pv.size_id
-       WHERE pv.product_id IN (${placeholders})
-       ORDER BY pv.id`,
+      `${VARIANT_SELECT} WHERE pv.product_id IN (${placeholders}) ORDER BY pv.id`,
       ids,
     );
-    const variantsByProduct = new Map<string, Product["variants"]>();
-    for (const row of variantRows) {
-      const productId = String(row.product_id);
-      const variants = variantsByProduct.get(productId) ?? [];
-      variants.push({
-        id: String(row.id),
-        colorId: Number(row.color_id),
-        sizeId: Number(row.size_id),
-        sku: String(row.sku),
-        stockQuantity: Number(row.stock_quantity),
-      });
-      variantsByProduct.set(productId, variants);
-    }
-
-    return rows.map((row) => {
-      const variants = variantsByProduct.get(String(row.id)) ?? [];
-      const validType = Object.prototype.hasOwnProperty.call(PRODUCT_TYPES, row.product_type)
-        ? row.product_type as ProductType
-        : "other";
-      return {
-        id: String(row.id),
-        categoryId: Number(row.category_id),
-        productType: validType,
-        name: row.name,
-        slug: row.slug,
-        description: row.description ?? "",
-        material: row.material ?? "",
-        careInstructions: row.care_instructions ?? "",
-        basePrice: Number(row.base_price),
-        salePrice: row.sale_price === null ? null : Number(row.sale_price),
-        gender: row.gender,
-        isFeatured: Boolean(Number(row.is_featured)),
-        isNew: Boolean(Number(row.is_new)),
-        imageUrl: row.image_url ?? "/placeholder.svg",
-        colorIds: [...new Set(variants.map((variant) => variant.colorId))],
-        sizeIds: [...new Set(variants.map((variant) => variant.sizeId))],
-        variants,
-        sizeGuide: parseSizeGuide(row.size_guide),
-        colorOptions: [...new Map(variantRows.filter((v) => String(v.product_id) === String(row.id)).map((v) => [Number(v.color_id), { id: Number(v.color_id), name: String(v.color_name), hexCode: String(v.hex_code) }])).values()],
-        sizeOptions: [...new Map(variantRows.filter((v) => String(v.product_id) === String(row.id)).map((v) => [Number(v.size_id), { id: Number(v.size_id), name: String(v.size_name), sortOrder: Number(v.sort_order) }])).values()],
-        rating: Number(row.review_rating ?? 0),
-        reviewCount: Number(row.review_count ?? 0),
-      };
-    });
+    return mapStoreProductRows(rows, variantRows);
   } catch (error) {
     console.error("Store products query error:", error);
     return sampleProducts;
@@ -136,8 +155,42 @@ export async function getStoreProducts(): Promise<Product[]> {
 }
 
 export async function getStoreProductBySlug(slug: string) {
-  const allProducts = await getStoreProducts();
-  return allProducts.find((product) => product.slug === slug);
+  try {
+    const [rows] = await pool.execute<ProductRow[]>(
+      `${PRODUCT_SELECT} WHERE p.slug = ? AND p.status = 'active' LIMIT 1`,
+      [slug],
+    );
+    if (!rows.length) return undefined;
+    const [variantRows] = await pool.execute<RowDataPacket[]>(
+      `${VARIANT_SELECT} WHERE pv.product_id = ? ORDER BY pv.id`,
+      [rows[0].id],
+    );
+    return mapStoreProductRows(rows, variantRows)[0];
+  } catch (error) {
+    console.error("Store product detail query error:", error);
+    return sampleProducts.find((product) => product.slug === slug);
+  }
+}
+
+export async function getRelatedStoreProducts(categoryId: number, excludedProductId: string, limit = 4) {
+  try {
+    const [rows] = await pool.execute<ProductRow[]>(
+      `${PRODUCT_SELECT} WHERE p.category_id = ? AND p.id <> ? AND p.status = 'active'
+       ORDER BY p.created_at DESC LIMIT ?`,
+      [categoryId, excludedProductId, Math.max(1, Math.min(8, Math.trunc(limit)))],
+    );
+    if (!rows.length) return [];
+    const ids = rows.map((row) => String(row.id));
+    const placeholders = ids.map(() => "?").join(", ");
+    const [variantRows] = await pool.query<RowDataPacket[]>(
+      `${VARIANT_SELECT} WHERE pv.product_id IN (${placeholders}) ORDER BY pv.id`,
+      ids,
+    );
+    return mapStoreProductRows(rows, variantRows);
+  } catch (error) {
+    console.error("Related store products query error:", error);
+    return sampleProducts.filter((product) => product.categoryId === categoryId && product.id !== excludedProductId).slice(0, limit);
+  }
 }
 
 export function filterStoreProducts(products: Product[], filters: ProductFilters, catalog: { categories?: typeof categories; colors?: typeof colors; sizes?: typeof sizes } = {}) {

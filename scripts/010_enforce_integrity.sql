@@ -1,37 +1,6 @@
 -- Apply only after scripts/009_validate_integrity.sql reports zero for every rule.
--- Run once. Requires MySQL 8.0.16+ or MariaDB 10.3+ so CHECK constraints are enforced.
-
-DROP PROCEDURE IF EXISTS assert_integrity_check_support;
-DELIMITER //
-CREATE PROCEDURE assert_integrity_check_support()
-BEGIN
-  DECLARE version_text VARCHAR(100);
-  DECLARE major_version INT;
-  DECLARE minor_version INT;
-  DECLARE patch_version INT;
-
-  SET version_text = VERSION();
-  IF LOCATE('MariaDB', version_text) > 0 THEN
-    SET version_text = SUBSTRING_INDEX(SUBSTRING_INDEX(version_text, '-MariaDB', 1), '-', -1);
-    SET major_version = CAST(SUBSTRING_INDEX(version_text, '.', 1) AS UNSIGNED);
-    SET minor_version = CAST(SUBSTRING_INDEX(SUBSTRING_INDEX(version_text, '.', 2), '.', -1) AS UNSIGNED);
-    IF major_version < 10 OR (major_version = 10 AND minor_version < 3) THEN
-      SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Integrity checks require MariaDB 10.3 or newer';
-    END IF;
-  ELSE
-    SET version_text = SUBSTRING_INDEX(version_text, '-', 1);
-    SET major_version = CAST(SUBSTRING_INDEX(version_text, '.', 1) AS UNSIGNED);
-    SET minor_version = CAST(SUBSTRING_INDEX(SUBSTRING_INDEX(version_text, '.', 2), '.', -1) AS UNSIGNED);
-    SET patch_version = CAST(SUBSTRING_INDEX(SUBSTRING_INDEX(version_text, '.', 3), '.', -1) AS UNSIGNED);
-    IF major_version < 8 OR (major_version = 8 AND minor_version = 0 AND patch_version < 16) THEN
-      SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Integrity checks require MySQL 8.0.16 or newer';
-    END IF;
-  END IF;
-END//
-DELIMITER ;
-
-CALL assert_integrity_check_support();
-DROP PROCEDURE assert_integrity_check_support;
+-- Run once on MySQL 8.0.16+, MariaDB 10.3+, or TiDB 8.5+.
+-- On TiDB, first run 010a_tidb_enable_check_constraints.sql.
 
 ALTER TABLE users
   ADD CONSTRAINT chk_users_role CHECK (

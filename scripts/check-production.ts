@@ -1,4 +1,7 @@
+import { config } from "dotenv";
 import mysql from "mysql2/promise";
+
+config({ path: ".env.local" });
 
 const REQUIRED_CHECKS = [
   "chk_users_role", "chk_users_email", "chk_users_phone", "chk_users_full_name", "chk_users_password_hash", "chk_users_active",
@@ -18,11 +21,37 @@ const REQUIRED_CHECKS = [
 
 const REQUIRED_INDEXES = ["uq_addresses_single_default", "uq_order_items_variant"];
 const REQUIRED_FOREIGN_KEYS = [
-  "fk_product_colors_product", "fk_product_colors_color",
-  "fk_variants_product_color", "fk_images_product_color",
+  "fk_addresses_user", "fk_categories_parent", "fk_products_category",
+  "fk_images_product", "fk_images_color", "fk_variants_product", "fk_variants_color", "fk_variants_size",
+  "fk_carts_user", "fk_cart_items_cart", "fk_cart_items_variant",
+  "fk_orders_user", "fk_orders_coupon", "fk_order_items_order", "fk_order_items_variant",
+  "fk_reviews_product", "fk_reviews_user", "fk_wishlists_user", "fk_wishlists_product",
+  "fk_product_colors_product", "fk_product_colors_color", "fk_variants_product_color", "fk_images_product_color",
+  "fk_order_status_history_order", "fk_customer_order_requests_order", "fk_customer_order_requests_user",
 ];
 
+function isTiDB(version: string, versionComment: string) {
+  return /tidb/i.test(`${version} ${versionComment}`);
+}
+
+function parseTiDBVersion(version: string) {
+  const parsed = version.match(/-TiDB-v?(\d+)\.(\d+)\.(\d+)/i);
+  return parsed ? parsed.slice(1).map(Number) : null;
+}
+
+function versionAtLeast(actual: number[], required: number[]) {
+  for (let index = 0; index < required.length; index += 1) {
+    if ((actual[index] ?? 0) !== required[index]) return (actual[index] ?? 0) > required[index];
+  }
+  return true;
+}
+
 function supportsEnforcedChecks(version: string, versionComment: string) {
+  if (isTiDB(version, versionComment)) {
+    const parsed = parseTiDBVersion(version);
+    return Boolean(parsed && versionAtLeast(parsed, [7, 2, 0]));
+  }
+
   const isMariaDb = /mariadb/i.test(`${version} ${versionComment}`);
   const parsed = isMariaDb
     ? version.match(/(?:^5\.5\.5-)?(\d+)\.(\d+)\.(\d+)(?:-MariaDB)?/i)
@@ -41,31 +70,38 @@ function fail(message: string) {
 }
 
 async function main() {
-  if (process.env.NODE_ENV !== "production") {
+  const databaseOnly = process.argv.includes("--database-only");
+  if (!databaseOnly && process.env.NODE_ENV !== "production") {
     throw new Error("Set NODE_ENV=production in the target environment before running this preflight.");
   }
 
-  const required = [
-    "DB_HOST", "DB_PORT", "DB_USER", "DB_PASSWORD", "DB_NAME", "SESSION_SECRET",
+  const databaseRequired = ["DB_HOST", "DB_PORT", "DB_USER", "DB_PASSWORD", "DB_NAME"];
+  const productionRequired = [
+    "SESSION_SECRET",
     "SITE_URL", "BANK_NAME", "BANK_ACCOUNT_NO", "BANK_ACCOUNT_NAME",
     "VNPAY_ENVIRONMENT", "VNPAY_TMN_CODE", "VNPAY_HASH_SECRET",
     "RESEND_API_KEY", "EMAIL_FROM",
   ];
+  const required = databaseOnly ? databaseRequired : [...databaseRequired, ...productionRequired];
   const missing = required.filter((key) => !process.env[key]?.trim());
   if (missing.length) throw new Error(`Missing production variables: ${missing.join(", ")}`);
 
   const dbName = process.env.DB_NAME!;
   if (process.env.DB_USER!.toLowerCase() === "root") throw new Error("DB_USER must be a database-scoped application account, not root.");
   if (process.env.DB_PASSWORD === "change-me") throw new Error("DB_PASSWORD still uses the sample value.");
-  if (process.env.SESSION_SECRET!.length < 32 || /replace-with|change-me|example/i.test(process.env.SESSION_SECRET!)) {
+  if (!databaseOnly && (process.env.SESSION_SECRET!.length < 32 || /replace-with|change-me|example/i.test(process.env.SESSION_SECRET!))) {
     throw new Error("SESSION_SECRET must be a unique random value at least 32 characters long.");
   }
-  if (process.env.VNPAY_ENVIRONMENT !== "production") throw new Error("VNPAY_ENVIRONMENT must be production for a production preflight.");
+  if (!databaseOnly && process.env.VNPAY_ENVIRONMENT !== "production") throw new Error("VNPAY_ENVIRONMENT must be production for a production preflight.");
 
-  let siteUrl: URL;
-  try { siteUrl = new URL(process.env.SITE_URL!); } catch { throw new Error("SITE_URL must be a valid public URL."); }
-  if (siteUrl.protocol !== "https:") throw new Error("SITE_URL must use HTTPS.");
-  if (/example|your-domain/i.test(siteUrl.hostname)) throw new Error("SITE_URL still uses a placeholder domain.");
+  let siteUrl: URL | null = null;
+  if (!databaseOnly) {
+    try { siteUrl = new URL(process.env.SITE_URL!); } catch { throw new Error("SITE_URL must be a valid public URL."); }
+    if (siteUrl.protocol !== "https:") throw new Error("SITE_URL must use HTTPS.");
+    if (/example|your-domain/i.test(siteUrl.hostname)) throw new Error("SITE_URL still uses a placeholder domain.");
+  }
+
+  const ca = process.env.DB_SSL_CA?.replace(/\\n/g, "\n").trim();
 
   const connection = await mysql.createConnection({
     host: process.env.DB_HOST,
@@ -75,34 +111,51 @@ async function main() {
     database: dbName,
     charset: "utf8mb4",
     connectTimeout: 10_000,
+    ssl: { ca: ca || undefined, minVersion: "TLSv1.2", rejectUnauthorized: true },
   });
   try {
     const [identityRows] = await connection.query<mysql.RowDataPacket[]>("SELECT DATABASE() AS database_name, CURRENT_USER() AS account, VERSION() AS version, @@version_comment AS version_comment");
     const identity = identityRows[0];
     if (identity.database_name !== dbName) throw new Error("Connected database does not match DB_NAME.");
-    if (String(identity.account).split("@")[0].toLowerCase() === "root") throw new Error("MySQL resolved the connection to root; use a restricted application account.");
-    if (!supportsEnforcedChecks(String(identity.version), String(identity.version_comment))) {
-      throw new Error("Database must be MySQL 8.0.16+ or MariaDB 10.3+ to enforce the integrity CHECK constraints.");
+    const version = String(identity.version);
+    const versionComment = String(identity.version_comment);
+    const tidb = isTiDB(version, versionComment);
+    if (String(identity.account).split("@")[0].toLowerCase() === "root") throw new Error("Database resolved the connection to root; use a restricted application account.");
+    if (!supportsEnforcedChecks(version, versionComment)) {
+      throw new Error("Database must support enforced CHECK constraints: MySQL 8.0.16+, MariaDB 10.3+, or TiDB 7.2+.");
+    }
+    if (tidb) {
+      const parsedTiDBVersion = parseTiDBVersion(version);
+      if (!parsedTiDBVersion || !versionAtLeast(parsedTiDBVersion, [8, 5, 0])) {
+        throw new Error("TiDB 8.5.0+ is required for generally available foreign key enforcement.");
+      }
+      const [checkSettingRows] = await connection.query<mysql.RowDataPacket[]>(
+        "SELECT @@GLOBAL.tidb_enable_check_constraint AS enabled",
+      );
+      const checkConstraintsEnabled = String(checkSettingRows[0]?.enabled).toLowerCase();
+      if (!["1", "on", "true"].includes(checkConstraintsEnabled)) {
+        throw new Error("TiDB CHECK constraints are disabled. Run scripts/010a_tidb_enable_check_constraints.sql, then reconnect.");
+      }
     }
 
     const [grantRows] = await connection.query<mysql.RowDataPacket[]>("SHOW GRANTS");
     const grants = grantRows.map((row) => String(Object.values(row)[0]));
     const hasScopedGrant = grants.some((grant) => grant.includes(`ON \`${dbName}\`.*`) || grant.includes(`ON ${dbName}.*`));
     const hasBroadGrant = grants.some((grant) => grant.includes("ON *.*") && !grant.includes("USAGE ON *.*"));
-    if (!hasScopedGrant || hasBroadGrant) throw new Error("MySQL account must have grants scoped to DB_NAME, without database-wide privileges.");
+    if (!hasScopedGrant || hasBroadGrant) throw new Error("Database account must have grants scoped to DB_NAME, without database-wide privileges.");
 
     const [adminRows] = await connection.execute<mysql.RowDataPacket[]>("SELECT COUNT(*) AS total FROM users WHERE role = 'admin' AND is_active = 1");
     if (Number(adminRows[0].total) < 1) throw new Error("No active admin account exists in the configured database.");
 
     const [tableRows] = await connection.execute<mysql.RowDataPacket[]>(
       `SELECT table_name FROM information_schema.tables
-       WHERE table_schema = ? AND table_name IN ('orders','coupons','reviews','wishlists','product_variants','product_colors','loyalty_points','password_reset_tokens','store_settings','order_status_history','customer_order_requests')`,
+       WHERE table_schema = ? AND table_name IN ('orders','coupons','reviews','wishlists','product_variants','product_colors','loyalty_points','password_reset_tokens','store_settings','order_status_history','customer_order_requests','api_rate_limits')`,
       [dbName],
     );
     const tables = new Set(tableRows.map((row) => String(row.table_name)));
-    const requiredTables = ["orders", "coupons", "reviews", "wishlists", "product_variants", "product_colors", "loyalty_points", "password_reset_tokens", "store_settings", "order_status_history", "customer_order_requests"];
+    const requiredTables = ["orders", "coupons", "reviews", "wishlists", "product_variants", "product_colors", "loyalty_points", "password_reset_tokens", "store_settings", "order_status_history", "customer_order_requests", "api_rate_limits"];
     const missingTables = requiredTables.filter((table) => !tables.has(table));
-    if (missingTables.length) throw new Error(`Missing expected MySQL tables: ${missingTables.join(", ")}. Run migration 021 for order tracking and customer requests.`);
+    if (missingTables.length) throw new Error(`Missing expected MySQL tables: ${missingTables.join(", ")}. Run migrations 021 and 023 for order tracking, customer requests, and shared rate limits.`);
 
     const [featureColumns] = await connection.execute<mysql.RowDataPacket[]>(
       `SELECT table_name, column_name FROM information_schema.columns
@@ -146,9 +199,10 @@ async function main() {
       [dbName],
     );
     const checkNames = new Set(checkRows.map((row) => String(row.constraint_name)));
-    const missingChecks = REQUIRED_CHECKS.filter((name) => !checkNames.has(name));
+    const requiredChecks = tidb ? [...REQUIRED_CHECKS, "chk_reviews_visibility"] : REQUIRED_CHECKS;
+    const missingChecks = requiredChecks.filter((name) => !checkNames.has(name));
     if (missingChecks.length) {
-      throw new Error(`Missing integrity CHECK constraints; run migrations 009-011: ${missingChecks.join(", ")}`);
+      throw new Error(`Missing integrity CHECK constraints; run migrations 009-011 and the database-specific review migration: ${missingChecks.join(", ")}`);
     }
 
     const [indexRows] = await connection.execute<mysql.RowDataPacket[]>(
@@ -170,15 +224,17 @@ async function main() {
     const foreignKeyNames = new Set(foreignKeyRows.map((row) => String(row.constraint_name)));
     const missingForeignKeys = REQUIRED_FOREIGN_KEYS.filter((name) => !foreignKeyNames.has(name));
     if (missingForeignKeys.length) {
-      throw new Error(`Missing product-color integrity foreign keys from migration 010: ${missingForeignKeys.join(", ")}`);
+      throw new Error(`Missing schema foreign keys; apply migrations 001, 010 and 021: ${missingForeignKeys.join(", ")}`);
     }
 
-    console.log(`PASS: MySQL ${identity.version}; database and grants are scoped; ${Number(adminRows[0].total)} admin account(s); required tables and integrity constraints present.`);
+    console.log(`PASS: ${tidb ? "TiDB" : "MySQL-compatible database"} ${identity.version}; database and grants are scoped; ${Number(adminRows[0].total)} admin account(s); required tables and integrity constraints present.`);
   } finally {
     await connection.end();
   }
 
-  const response = await fetch(siteUrl, { redirect: "follow", signal: AbortSignal.timeout(15_000) });
+  if (databaseOnly) return;
+
+  const response = await fetch(siteUrl!, { redirect: "follow", signal: AbortSignal.timeout(15_000) });
   if (!response.ok) throw new Error(`SITE_URL returned HTTP ${response.status}.`);
   if (new URL(response.url).protocol !== "https:") throw new Error("The public site redirected away from HTTPS.");
   console.log(`PASS: ${new URL(response.url).origin} is reachable over HTTPS.`);

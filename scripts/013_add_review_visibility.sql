@@ -5,17 +5,5 @@ ALTER TABLE reviews
   ADD KEY idx_reviews_product_visible_created (product_id, is_visible, created_at),
   ADD KEY idx_reviews_visibility_created (is_visible, created_at);
 
-DELIMITER $$
-CREATE TRIGGER trg_reviews_visibility_bi BEFORE INSERT ON reviews FOR EACH ROW
-BEGIN
-  IF NEW.is_visible NOT IN (0, 1) THEN
-    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'review visibility must be 0 or 1';
-  END IF;
-END$$
-CREATE TRIGGER trg_reviews_visibility_bu BEFORE UPDATE ON reviews FOR EACH ROW
-BEGIN
-  IF NEW.is_visible NOT IN (0, 1) THEN
-    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'review visibility must be 0 or 1';
-  END IF;
-END$$
-DELIMITER ;
+ALTER TABLE reviews
+  ADD CONSTRAINT chk_reviews_visibility CHECK (is_visible IN (0, 1));

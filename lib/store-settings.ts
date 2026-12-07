@@ -2,6 +2,7 @@ import type { RowDataPacket } from "mysql2/promise";
 import pool from "@/lib/db";
 import { dbErrorCode } from "@/lib/admin-server";
 import { readTextSetting } from "@/lib/store-settings-text";
+import { unstable_cache } from "next/cache";
 
 export type StoreSettings = {
   tagline: string;
@@ -23,7 +24,7 @@ export const DEFAULT_STORE_SETTINGS: StoreSettings = {
   returnPolicy: "Khách hàng được hỗ trợ đổi trả trong vòng 30 ngày. Đổi size hoặc trả hàng theo điều kiện áp dụng của cửa hàng.",
 };
 
-export async function getStoreSettings(): Promise<StoreSettings> {
+async function readStoreSettings(): Promise<StoreSettings> {
   try {
     const [rows] = await pool.query<RowDataPacket[]>(
       "SELECT tagline, hotline, store_address, shipping_fee, free_shipping_threshold, return_days, return_policy FROM store_settings WHERE id=1 LIMIT 1",
@@ -43,4 +44,13 @@ export async function getStoreSettings(): Promise<StoreSettings> {
     if (dbErrorCode(error) === "ER_NO_SUCH_TABLE") return DEFAULT_STORE_SETTINGS;
     throw error;
   }
+}
+
+const getCachedStoreSettings = unstable_cache(readStoreSettings, ["store-settings-v1"], {
+  revalidate: 300,
+  tags: ["store-settings"],
+});
+
+export async function getStoreSettings(): Promise<StoreSettings> {
+  return getCachedStoreSettings();
 }

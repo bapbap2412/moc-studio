@@ -5,33 +5,19 @@ import { NextResponse } from "next/server";
 import pool from "@/lib/db";
 import { isSameOriginRequest } from "@/lib/request-security";
 import { EMAIL_REGEX } from "@/lib/admin-server";
+import { consumeRateLimit, getClientAddress, rateLimitResponse } from "@/lib/shared-rate-limit";
 
 export const runtime = "nodejs";
 const genericMessage = "Nếu email thuộc tài khoản MỘC, hướng dẫn đặt lại mật khẩu sẽ được gửi trong ít phút.";
 const tokenHash = (token: string) => createHash("sha256").update(token).digest("hex");
-const requestCounts = new Map<string, number[]>();
-
-function rateLimited(request: Request) {
-  const key = request.headers.get("x-real-ip")?.trim() || request.headers.get("x-forwarded-for")?.split(",", 1)[0]?.trim() || "unknown";
-  const now = Date.now();
-  const recent = (requestCounts.get(key) ?? []).filter((time) => now - time < 15 * 60_000);
-  if (recent.length >= 5) return true;
-  recent.push(now);
-  if (!requestCounts.has(key) && requestCounts.size >= 5000) {
-    const oldestKey = requestCounts.keys().next().value;
-    if (oldestKey) requestCounts.delete(oldestKey);
-  }
-  requestCounts.set(key, recent);
-  return false;
-}
-
 export async function POST(request: Request) {
   if (!isSameOriginRequest(request)) return NextResponse.json({ message: "Yêu cầu không hợp lệ." }, { status: 403 });
   if (Number(request.headers.get("content-length") ?? 0) > 4096) return NextResponse.json({ message: "Yêu cầu quá lớn." }, { status: 413 });
   try {
     const body = await request.json() as { action?: unknown; email?: unknown; token?: unknown; password?: unknown };
     if (body.action === "request") {
-      if (rateLimited(request)) return NextResponse.json({ message: "Bạn đã yêu cầu quá nhiều lần. Hãy thử lại sau 15 phút." }, { status: 429 });
+      const limit = await consumeRateLimit({ scope: "password-reset-request-ip", subject: getClientAddress(request), limit: 5, windowSeconds: 900 });
+      if (!limit.allowed) return rateLimitResponse(limit.retryAfterSeconds);
       const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
       if (!EMAIL_REGEX.test(email) || email.length > 255) return NextResponse.json({ message: genericMessage });
       const mailKey = process.env.RESEND_API_KEY?.trim();
@@ -73,6 +59,8 @@ export async function POST(request: Request) {
     }
 
     if (body.action === "reset") {
+      const limit = await consumeRateLimit({ scope: "password-reset-submit-ip", subject: getClientAddress(request), limit: 15, windowSeconds: 900 });
+      if (!limit.allowed) return rateLimitResponse(limit.retryAfterSeconds);
       const token = typeof body.token === "string" ? body.token : "";
       const password = typeof body.password === "string" ? body.password : "";
       if (!/^[A-Za-z0-9_-]{40,50}$/.test(token)) return NextResponse.json({ message: "Liên kết đặt lại mật khẩu không hợp lệ hoặc đã hết hạn." }, { status: 400 });

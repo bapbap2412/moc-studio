@@ -4,6 +4,7 @@ import bcrypt from "bcryptjs";
 import pool from "@/lib/db";
 import { createSession } from "@/lib/session";
 import { canLoginWith, normalizeEmail } from "@/lib/critical-rules";
+import { consumeRateLimit, getClientAddress, rateLimitResponse } from "@/lib/shared-rate-limit";
 
 export const runtime = "nodejs";
 
@@ -18,9 +19,15 @@ type UserRow = {
 
 export async function POST(request: Request) {
   try {
+    const addressLimit = await consumeRateLimit({ scope: "auth-login-ip", subject: getClientAddress(request), limit: 30, windowSeconds: 900 });
+    if (!addressLimit.allowed) return rateLimitResponse(addressLimit.retryAfterSeconds);
     const body = await request.json();
 
     const email = typeof body.email === "string" ? normalizeEmail(body.email) : "";
+    if (email) {
+      const emailLimit = await consumeRateLimit({ scope: "auth-login-email", subject: email, limit: 10, windowSeconds: 900 });
+      if (!emailLimit.allowed) return rateLimitResponse(emailLimit.retryAfterSeconds);
+    }
 
     const password =
       typeof body.password === "string" ? body.password : "";

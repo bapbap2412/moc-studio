@@ -861,7 +861,7 @@ function ProductForm({
       <Field
         label="Ảnh đại diện"
         htmlFor="p-image"
-        hint="Chọn ảnh JPG, PNG hoặc WebP (tối đa 5 MB), hoặc nhập URL ảnh."
+        hint="Chọn ảnh JPG, PNG hoặc WebP (tối đa 4 MB), hoặc nhập URL ảnh."
         className="sm:col-span-2"
       >
         <div className="flex flex-col gap-3 sm:flex-row">

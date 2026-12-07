@@ -1,10 +1,10 @@
-# 02 — Thiết kế cơ sở dữ liệu MySQL
+# 02 — Thiết kế cơ sở dữ liệu MySQL và TiDB
 
-Ứng dụng dùng MySQL qua `mysql2/promise` trong `lib/db.ts`. Schema dùng InnoDB, `utf8mb4`, UUID dạng `CHAR(36)` để tương thích với `randomUUID()` của Node.js, và `DATETIME` cho mốc thời gian.
+Ứng dụng dùng giao thức MySQL qua `mysql2/promise` trong `lib/db.ts`. Schema dùng InnoDB, `utf8mb4`, UUID dạng `CHAR(36)` để tương thích với `randomUUID()` của Node.js, và `DATETIME` cho mốc thời gian. Hướng dẫn cấu hình và migration dành riêng cho TiDB Cloud nằm trong [docs/07-tidb-cloud.md](07-tidb-cloud.md).
 
 ## Cài đặt database mới
 
-Yêu cầu MySQL 8.0.16 trở lên hoặc MariaDB 10.3 trở lên để thực thi đầy đủ các `CHECK` constraints. Tạo database bằng MySQL client hoặc phpMyAdmin:
+Yêu cầu MySQL 8.0.16 trở lên, MariaDB 10.3 trở lên, hoặc TiDB 8.5 trở lên để có khóa ngoại ổn định và thực thi đầy đủ các `CHECK` constraints. Với TiDB, bật biến `tidb_enable_check_constraint` theo hướng dẫn [TiDB Cloud](07-tidb-cloud.md). Tạo database bằng MySQL client hoặc phpMyAdmin:
 
 ```sql
 CREATE DATABASE moc_studio
@@ -28,10 +28,10 @@ Chọn `moc_studio`, rồi chạy các file SQL đúng thứ tự, mỗi file m�
 7. `scripts/007_reduce_product_prices.sql` — giảm giá gốc, giá khuyến mãi và giá ghi đè của biến thể xuống 1/10; giữ nguyên giá các đơn đã đặt.
 8. `scripts/008_allow_sepay_payment_method.sql` — mở rộng cột phương thức thanh toán cho SePay.
 9. `scripts/009_validate_integrity.sql` — kiểm tra dữ liệu cũ trước khi bật ràng buộc mới; xử lý các dòng vi phạm để mọi bộ đếm bằng 0.
-10. `scripts/010_enforce_integrity.sql` — thêm CHECK, khóa duy nhất và quan hệ màu sắc sản phẩm bằng khóa ngoại.
+10. `scripts/010_enforce_integrity.sql` — thêm CHECK, khóa duy nhất và quan hệ màu sắc sản phẩm bằng khóa ngoại; TiDB cần bật CHECK bằng bước 010a trước đó.
 11. `scripts/011_add_user_active_status.sql` — thêm cờ khóa tài khoản; tài khoản cũ mặc định vẫn hoạt động.
 12. `scripts/012_mysql57_integrity_triggers.sql` — phương án tương thích MySQL 5.7 để chặn dữ liệu sai theo từng dòng bằng trigger; chỉ dùng khi không thể nâng cấp máy chủ.
-13. `scripts/013_add_review_visibility.sql` — thêm trạng thái hiển thị để quản trị viên duyệt/ẩn đánh giá.
+13. `scripts/013_add_review_visibility.sql` — thêm trạng thái hiển thị và CHECK constraint cho đánh giá.
 14. `scripts/014_create_store_settings.sql` — tạo bảng cài đặt cửa hàng và các giá trị cấu hình ban đầu.
 15. `scripts/015_admin_operations.sql` — thêm phản hồi quản trị viên cho đánh giá, lịch sử điều chỉnh kho và nhật ký thao tác quản trị.
 16. `scripts/016_add_product_size_guides.sql` — thêm bảng số đo tư vấn riêng cho từng sản phẩm.
@@ -42,15 +42,15 @@ Chọn `moc_studio`, rồi chạy các file SQL đúng thứ tự, mỗi file m�
 21. `scripts/021_order_tracking_and_customer_requests.sql` — tạo lịch sử trạng thái đơn, sổ yêu cầu hủy/đổi trả và ghi nhận trạng thái hiện tại cho các đơn cũ.
 22. `scripts/022_populate_children_size_guides.sql` — nạp khoảng chiều cao/cân nặng ước lượng theo nhãn size cho sản phẩm quần áo trẻ em chưa có hướng dẫn; chưa xác minh theo số đo sản phẩm hoặc nhà cung cấp và cần cửa hàng đối chiếu trước khi xem là chính xác.
 
-Không chạy các migration `002`–`006`, `008`, `010`, `011` hoặc `012` lặp lại trên cùng database. Chúng là migration một lần, không tự ghi nhận lịch sử đã chạy. Migration `007` tự ghi nhận trong `schema_migrations` và có thể chạy lại an toàn. Chạy migration `009` trước `010` hoặc `012`; nếu dữ liệu hiện có vi phạm, xử lý các dòng đó rồi chạy lại bước kiểm tra. Dùng `010` trên MySQL 8.0.16+/MariaDB 10.3+. Với MySQL 5.7, dùng `009`, `011` nếu thiếu `users.is_active`, rồi `012` (bỏ qua `010`). Nâng cấp máy chủ vẫn là lựa chọn được khuyến nghị để có `CHECK` native.
+Không chạy các migration `002`–`006`, `008`, `010`, `010a`, `011` hoặc `012` lặp lại trên cùng database. Chúng là migration một lần, không tự ghi nhận lịch sử đã chạy. Migration `007` tự ghi nhận trong `schema_migrations` và có thể chạy lại an toàn. Chạy migration `009` trước `010` hoặc `012`; nếu dữ liệu hiện có vi phạm, xử lý các dòng đó rồi chạy lại bước kiểm tra. Dùng `010` trên MySQL 8.0.16+/MariaDB 10.3+. Với TiDB 8.5+, chạy `010a_tidb_enable_check_constraints.sql` sau `009`, rồi chạy `010`; bỏ qua `012` vì TiDB không hỗ trợ trigger. Với MySQL 5.7, dùng `009`, `011` nếu thiếu `users.is_active`, rồi `012` (bỏ qua `010`).
 
 Chạy migration `015` sau `013` và `014`; chạy migration `016` sau `015`; chạy migration `017` sau `016`; chạy migration `018` sau `017`; chạy migration `019` sau `018` để nạp bảng size người lớn; chạy migration `020` sau `019`; chạy migration `021` sau `020`; chạy migration `022` sau `021` để nạp bảng size trẻ em. Các migration `013`–`022` cũng là migration một lần.
 
 Các trang quản trị, server actions và API tải ảnh kiểm tra lại `role` cùng `is_active` trong database ở mỗi request quản trị. Để khóa tài khoản, đặt `users.is_active = 0`; đặt lại `1` để mở khóa. Các session admin hiện có mất quyền ngay khi thay đổi này được commit.
 
-Tạo `.env.local` từ `.env.example`, đặt tài khoản MySQL có quyền tối thiểu trên database này và tạo `SESSION_SECRET` ngẫu nhiên dài ít nhất 32 ký tự. Không dùng tài khoản `root` trong môi trường triển khai.
+Tạo `.env.local` từ `.env.example`, đặt tài khoản database có quyền tối thiểu trên database này và tạo `SESSION_SECRET` ngẫu nhiên dài ít nhất 32 ký tự. Không dùng tài khoản `root` trong môi trường triển khai.
 
-Trước khi go-live, cấu hình các biến production trong secret manager của máy chủ triển khai, tạo ít nhất một tài khoản admin đang hoạt động, cài HTTPS và chạy toàn bộ migration theo thứ tự ở trên (bao gồm `019`, `021`, `022`). Chạy `pnpm run check:production` ngay trong môi trường production sau khi các biến đã được inject; checker xác minh DB/grants, admin, HTTPS, VNPay production và các migration/dữ liệu cần có, không in giá trị secret. Không chạy preflight từ máy dev để suy ra trạng thái production.
+Trước khi go-live, cấu hình các biến production trong secret manager của máy chủ triển khai, tạo ít nhất một tài khoản admin đang hoạt động, cài HTTPS và chạy toàn bộ migration theo thứ tự ở trên (bao gồm `019`, `021`, `022`). Chạy `pnpm run check:database` để xác minh phiên bản engine, TLS, CHECK/FK, grants và dữ liệu schema; chạy `pnpm run check:production` để kiểm tra thêm HTTPS, VNPay production và các biến vận hành. Các lệnh đọc `.env.local` khi chạy local và không in giá trị secret.
 
 Để bật trợ lý AI tư vấn size, tạo API key trong [Google AI Studio](https://aistudio.google.com/apikey), đặt `GEMINI_API_KEY` trong `.env.local` và khởi động lại ứng dụng. Có thể đặt `GEMINI_MODEL` để chọn model; mặc định là `gemini-3.5-flash-lite`. Mức miễn phí/hạn mức tùy theo điều kiện tài khoản và chính sách hiện hành của Google. Không đặt key trong biến `NEXT_PUBLIC_*`, không đưa key vào mã nguồn/commit. Nội dung tin nhắn khách gửi cùng thông tin sản phẩm cần thiết sẽ được gửi tới Google Gemini để tạo câu trả lời.
 

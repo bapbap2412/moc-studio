@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import pool from "@/lib/db";
 import { recordAdminAudit } from "@/lib/admin-audit";
 import { isAdmin, readText, type ActionResult, UNAUTHORIZED } from "@/lib/admin-server";
@@ -36,6 +36,7 @@ export async function saveStoreSettings(formData: FormData): Promise<ActionResul
     console.error("Save store settings error:", error);
     return { ok: false, message: "Không lưu được cài đặt cửa hàng. Vui lòng thử lại." };
   }
+  updateTag("store-settings");
   revalidatePath("/", "layout");
   revalidatePath("/admin/cai-dat");
   revalidatePath("/van-chuyen-thanh-toan");

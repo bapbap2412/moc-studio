@@ -6,7 +6,7 @@ import { ProductCard } from '@/components/product-card'
 import { ProductPurchase } from '@/components/product/product-purchase'
 import { ReviewsList } from '@/components/product/reviews-list'
 import { products as sampleProducts } from '@/lib/data'
-import { getStoreCategoryById, getStoreProductBySlug, getStoreProducts } from '@/lib/store-products'
+import { getRelatedStoreProducts, getStoreCategoryById, getStoreProductBySlug } from '@/lib/store-products'
 import { getStoreSettings } from '@/lib/store-settings'
 
 type Params = Promise<{ slug: string }>
@@ -29,8 +29,11 @@ export default async function ProductPage({ params }: { params: Params }) {
   const product = await getStoreProductBySlug(slug)
   if (!product) notFound()
 
-  const [allProducts, settings, category] = await Promise.all([getStoreProducts(), getStoreSettings(), getStoreCategoryById(product.categoryId)])
-  const related = allProducts.filter((p) => p.categoryId === product.categoryId && p.id !== product.id).slice(0, 4)
+  const [related, settings, category] = await Promise.all([
+    getRelatedStoreProducts(product.categoryId, product.id),
+    getStoreSettings(),
+    getStoreCategoryById(product.categoryId),
+  ])
 
   return (
     <div className="mx-auto max-w-7xl px-4 pt-8 md:px-8">

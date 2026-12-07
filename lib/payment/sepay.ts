@@ -29,7 +29,7 @@ export async function createSePayPayment(orderCode: string, returnOrigin?: strin
   if (!config) throw new Error("SePay sandbox is not configured.");
 
   const [rows] = await pool.execute<RowDataPacket[]>(
-    "SELECT id,total,payment_method,payment_status,status,email FROM orders WHERE code = ? LIMIT 1",
+    "SELECT total,payment_method,payment_status FROM orders WHERE code = ? LIMIT 1",
     [orderCode],
   );
   const order = rows[0];
@@ -125,7 +125,7 @@ export async function handleSePayIpn(providedSecret: string | null, payload: SeP
   }
 
   const [orders] = await pool.execute<RowDataPacket[]>(
-    "SELECT total,payment_method,payment_status FROM orders WHERE code = ? LIMIT 1",
+    "SELECT id,total,payment_method,payment_status,status,email FROM orders WHERE code = ? LIMIT 1",
     [orderCode],
   );
   const order = orders[0];

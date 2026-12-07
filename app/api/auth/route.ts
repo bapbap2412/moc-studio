@@ -4,11 +4,14 @@ import { randomUUID } from "node:crypto";
 import bcrypt from "bcryptjs";
 import pool from "@/lib/db";
 import { EMAIL_REGEX, PHONE_REGEX } from "@/lib/admin-server";
+import { consumeRateLimit, getClientAddress, rateLimitResponse } from "@/lib/shared-rate-limit";
 
 export const runtime = "nodejs";
 
 export async function POST(request: Request) {
   try {
+    const addressLimit = await consumeRateLimit({ scope: "auth-register-ip", subject: getClientAddress(request), limit: 8, windowSeconds: 3600 });
+    if (!addressLimit.allowed) return rateLimitResponse(addressLimit.retryAfterSeconds);
     const body = await request.json();
 
     const fullName =
@@ -18,6 +21,11 @@ export async function POST(request: Request) {
       typeof body.email === "string"
         ? body.email.trim().toLowerCase()
         : "";
+
+    if (email) {
+      const emailLimit = await consumeRateLimit({ scope: "auth-register-email", subject: email, limit: 4, windowSeconds: 3600 });
+      if (!emailLimit.allowed) return rateLimitResponse(emailLimit.retryAfterSeconds);
+    }
 
     const phone =
       typeof body.phone === "string"
