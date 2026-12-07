@@ -348,7 +348,7 @@ export function CheckoutForm({ paymentDetails, shippingFee, freeShippingThreshol
             {items.map((item) => (
               <li key={item.variantId} className="flex items-center gap-3">
                 <div className="relative aspect-[3/4] w-12 shrink-0 overflow-hidden bg-muted">
-                  <Image src={item.imageUrl} alt="" fill sizes="48px" className="object-cover" />
+                  <Image src={item.imageUrl} alt="" fill unoptimized={/^https?:\/\//i.test(item.imageUrl)} sizes="48px" className="object-cover" />
                 </div>
                 <div className="flex-1 text-xs">
                   <p className="font-medium">{item.name}</p>

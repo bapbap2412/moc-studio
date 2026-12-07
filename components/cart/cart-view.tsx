@@ -31,7 +31,7 @@ export function CartView({ shippingFee, freeShippingThreshold }: { shippingFee: 
         {items.map((item) => (
           <li key={item.variantId} className="flex gap-4 py-6">
             <Link href={`/san-pham/${item.productSlug}`} className="relative aspect-[3/4] w-24 shrink-0 overflow-hidden bg-muted md:w-28">
-              <Image src={item.imageUrl} alt={item.name} fill sizes="112px" className="object-cover" />
+              <Image src={item.imageUrl} alt={item.name} fill unoptimized={/^https?:\/\//i.test(item.imageUrl)} sizes="112px" className="object-cover" />
             </Link>
             <div className="flex flex-1 flex-col justify-between gap-3">
               <div className="flex justify-between gap-4">

@@ -61,13 +61,13 @@ export default async function ProductPage({ params }: { params: Params }) {
       <div className="mt-6 grid gap-10 lg:grid-cols-[1.2fr_1fr] lg:gap-16">
         <div className="grid grid-cols-2 gap-3">
           <div className="relative col-span-2 aspect-[3/4] overflow-hidden bg-muted">
-            <Image src={product.imageUrl} alt={product.name} fill priority sizes="(min-width: 1024px) 55vw, 100vw" className="object-cover" />
+            <Image src={product.imageUrl} alt={product.name} fill unoptimized={/^https?:\/\//i.test(product.imageUrl)} priority sizes="(min-width: 1024px) 55vw, 100vw" className="object-cover" />
           </div>
           <div className="relative aspect-square overflow-hidden bg-muted">
-            <Image src={product.imageUrl} alt="" fill sizes="(min-width: 1024px) 27vw, 50vw" className="scale-150 object-cover object-top" />
+            <Image src={product.imageUrl} alt="" fill unoptimized={/^https?:\/\//i.test(product.imageUrl)} sizes="(min-width: 1024px) 27vw, 50vw" className="scale-150 object-cover object-top" />
           </div>
           <div className="relative aspect-square overflow-hidden bg-muted">
-            <Image src={category?.imageUrl ?? product.imageUrl} alt="" fill sizes="(min-width: 1024px) 27vw, 50vw" className="object-cover" />
+            <Image src={category?.imageUrl ?? product.imageUrl} alt="" fill unoptimized={/^https?:\/\//i.test(category?.imageUrl ?? product.imageUrl)} sizes="(min-width: 1024px) 27vw, 50vw" className="object-cover" />
           </div>
         </div>
 

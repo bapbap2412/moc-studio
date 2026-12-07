@@ -17,6 +17,7 @@ export function ProductCard({ product, priority = false }: { product: Product; p
             src={product.imageUrl}
             alt={product.name}
             fill
+            unoptimized={/^https?:\/\//i.test(product.imageUrl)}
             priority={priority}
             sizes="(min-width: 1024px) 25vw, 50vw"
             className="object-cover transition-transform duration-500 group-hover:scale-105"
