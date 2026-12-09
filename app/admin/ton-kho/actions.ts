@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import type { PoolConnection, RowDataPacket } from "mysql2/promise";
 import pool from "@/lib/db";
 import { recordAdminAudit } from "@/lib/admin-audit";
@@ -52,6 +52,7 @@ export async function adjustStock(variantId: string, nextStock: number, reason: 
     conn.release();
   }
   await recordAdminAudit("inventory.adjust", "product_variant", variantId, { product, stockBefore: before, stockAfter: nextStock, reason: note });
+  updateTag("store-products");
   revalidatePath("/admin/ton-kho");
   revalidatePath("/admin/san-pham");
   revalidatePath("/san-pham", "layout");

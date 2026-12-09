@@ -14,6 +14,7 @@ import {
 import { PRODUCT_TYPES } from "@/lib/product-types";
 import type { Category, Color, Size } from "@/lib/data";
 import { parseSizeGuide } from "@/lib/size-recommendation";
+import { unstable_cache } from "next/cache";
 
 const PRODUCT_SELECT = `SELECT p.id, p.category_id, p.product_type, p.name, p.slug, p.description, p.size_guide,
   p.material, p.care_instructions, p.base_price, p.sale_price, p.gender,
@@ -82,7 +83,7 @@ function mapStoreProductRows(rows: ProductRow[], variantRows: RowDataPacket[]): 
   });
 }
 
-export async function getStoreCatalog(): Promise<{ categories: Category[]; colors: Color[]; sizes: Size[] }> {
+async function readStoreCatalog(): Promise<{ categories: Category[]; colors: Color[]; sizes: Size[] }> {
   try {
     const [[categoryRows], [colorRows], [sizeRows]] = await Promise.all([
       pool.query<RowDataPacket[]>("SELECT id, name, slug, description, image_url FROM categories ORDER BY sort_order, name"),
@@ -100,18 +101,18 @@ export async function getStoreCatalog(): Promise<{ categories: Category[]; color
   }
 }
 
+const getCachedStoreCatalog = unstable_cache(readStoreCatalog, ["store-catalog-v1"], {
+  revalidate: 300,
+  tags: ["store-catalog"],
+});
+
+export async function getStoreCatalog() {
+  return getCachedStoreCatalog();
+}
+
 export async function getStoreCategoryById(id: number) {
-  try {
-    const [rows] = await pool.execute<RowDataPacket[]>(
-      "SELECT id, name, slug, description, image_url FROM categories WHERE id = ? LIMIT 1",
-      [id],
-    );
-    const row = rows[0];
-    return row ? { id: Number(row.id), name: String(row.name), slug: String(row.slug), description: String(row.description ?? ""), imageUrl: String(row.image_url ?? "/placeholder.svg") } : undefined;
-  } catch (error) {
-    console.error("Store category query error:", error);
-    return categories.find((category) => category.id === id);
-  }
+  const catalog = await getStoreCatalog();
+  return catalog.categories.find((category) => category.id === id);
 }
 
 type ProductRow = RowDataPacket & {
@@ -134,7 +135,7 @@ type ProductRow = RowDataPacket & {
   review_count: number;
 };
 
-export async function getStoreProducts(): Promise<Product[]> {
+async function readStoreProducts(): Promise<Product[]> {
   try {
     const [rows] = await pool.query<ProductRow[]>(
       `${PRODUCT_SELECT} WHERE p.status = 'active' ORDER BY p.created_at DESC`,
@@ -154,7 +155,46 @@ export async function getStoreProducts(): Promise<Product[]> {
   }
 }
 
-export async function getStoreProductBySlug(slug: string) {
+const getCachedStoreProducts = unstable_cache(readStoreProducts, ["store-products-v1"], {
+  revalidate: 30,
+  tags: ["store-products"],
+});
+
+export async function getStoreProducts(): Promise<Product[]> {
+  return getCachedStoreProducts();
+}
+
+async function readHomeStoreProducts(): Promise<Product[]> {
+  try {
+    const [[featuredRows], [newRows]] = await Promise.all([
+      pool.execute<ProductRow[]>(`${PRODUCT_SELECT} WHERE p.status = 'active' AND p.is_featured = 1 ORDER BY p.created_at DESC LIMIT 4`),
+      pool.execute<ProductRow[]>(`${PRODUCT_SELECT} WHERE p.status = 'active' AND p.is_new = 1 ORDER BY p.created_at DESC LIMIT 4`),
+    ]);
+    const rows = [...new Map([...featuredRows, ...newRows].map((row) => [String(row.id), row])).values()];
+    if (!rows.length) return [];
+    const ids = rows.map((row) => String(row.id));
+    const placeholders = ids.map(() => "?").join(", ");
+    const [variantRows] = await pool.query<RowDataPacket[]>(
+      `${VARIANT_SELECT} WHERE pv.product_id IN (${placeholders}) ORDER BY pv.id`,
+      ids,
+    );
+    return mapStoreProductRows(rows, variantRows);
+  } catch (error) {
+    console.error("Home products query error:", error);
+    return sampleProducts;
+  }
+}
+
+const getCachedHomeStoreProducts = unstable_cache(readHomeStoreProducts, ["home-store-products-v1"], {
+  revalidate: 30,
+  tags: ["store-products"],
+});
+
+export async function getHomeStoreProducts(): Promise<Product[]> {
+  return getCachedHomeStoreProducts();
+}
+
+async function readStoreProductBySlug(slug: string) {
   try {
     const [rows] = await pool.execute<ProductRow[]>(
       `${PRODUCT_SELECT} WHERE p.slug = ? AND p.status = 'active' LIMIT 1`,
@@ -172,7 +212,16 @@ export async function getStoreProductBySlug(slug: string) {
   }
 }
 
-export async function getRelatedStoreProducts(categoryId: number, excludedProductId: string, limit = 4) {
+const getCachedStoreProductBySlug = unstable_cache(readStoreProductBySlug, ["store-product-by-slug-v1"], {
+  revalidate: 30,
+  tags: ["store-products"],
+});
+
+export async function getStoreProductBySlug(slug: string) {
+  return getCachedStoreProductBySlug(slug);
+}
+
+async function readRelatedStoreProducts(categoryId: number, excludedProductId: string, limit = 4) {
   try {
     const [rows] = await pool.execute<ProductRow[]>(
       `${PRODUCT_SELECT} WHERE p.category_id = ? AND p.id <> ? AND p.status = 'active'
@@ -191,6 +240,15 @@ export async function getRelatedStoreProducts(categoryId: number, excludedProduc
     console.error("Related store products query error:", error);
     return sampleProducts.filter((product) => product.categoryId === categoryId && product.id !== excludedProductId).slice(0, limit);
   }
+}
+
+const getCachedRelatedStoreProducts = unstable_cache(readRelatedStoreProducts, ["related-store-products-v1"], {
+  revalidate: 30,
+  tags: ["store-products"],
+});
+
+export async function getRelatedStoreProducts(categoryId: number, excludedProductId: string, limit = 4) {
+  return getCachedRelatedStoreProducts(categoryId, excludedProductId, limit);
 }
 
 export function filterStoreProducts(products: Product[], filters: ProductFilters, catalog: { categories?: typeof categories; colors?: typeof colors; sizes?: typeof sizes } = {}) {

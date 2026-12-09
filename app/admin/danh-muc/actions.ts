@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import pool from "@/lib/db";
 import { recordAdminAudit } from "@/lib/admin-audit";
 import { isAdmin, readText, type ActionResult, UNAUTHORIZED } from "@/lib/admin-server";
@@ -51,6 +51,8 @@ export async function saveCatalogItem(kind: CatalogKind, id: number | null, form
       else await pool.execute("UPDATE sizes SET name=?, sort_order=? WHERE id=?", [name, sortOrder, id]);
     }
     await recordAdminAudit(id === null ? "catalog.create" : "catalog.update", kind, id, { name });
+    updateTag("store-catalog");
+    updateTag("store-products");
     revalidatePath("/admin/danh-muc");
     revalidatePath("/admin/san-pham");
     revalidatePath("/san-pham", "layout");

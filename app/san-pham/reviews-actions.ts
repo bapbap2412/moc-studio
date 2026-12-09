@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import type { RowDataPacket } from "mysql2/promise";
 import pool from "@/lib/db";
 import { getSession } from "@/lib/session";
@@ -30,6 +30,7 @@ export async function submitProductReview(productId: string, slug: string, ratin
      ON DUPLICATE KEY UPDATE rating = VALUES(rating), comment = VALUES(comment), created_at = CURRENT_TIMESTAMP`,
     [productId, session.userId, ratingValue, comment || null],
   );
+  updateTag("store-products");
   revalidatePath(`/san-pham/${slug}`);
   return { ok: true, message: "Cảm ơn bạn đã gửi đánh giá." };
 }

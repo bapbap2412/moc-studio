@@ -42,6 +42,10 @@ async function readStoreSettings(): Promise<StoreSettings> {
     };
   } catch (error) {
     if (dbErrorCode(error) === "ER_NO_SUCH_TABLE") return DEFAULT_STORE_SETTINGS;
+    if (process.env.NODE_ENV !== "production") {
+      console.warn("Store settings database is unavailable in development; using defaults.");
+      return DEFAULT_STORE_SETTINGS;
+    }
     throw error;
   }
 }

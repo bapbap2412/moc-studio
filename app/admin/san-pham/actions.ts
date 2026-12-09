@@ -1,7 +1,7 @@
 "use server";
 
 import { randomUUID } from "node:crypto";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import type { PoolConnection, RowDataPacket } from "mysql2/promise";
 import pool from "@/lib/db";
 import { getSession } from "@/lib/session";
@@ -336,6 +336,7 @@ async function savePrimaryImage(
 }
 
 function revalidateProductPages() {
+  updateTag("store-products");
   revalidatePath("/admin/san-pham");
   revalidatePath("/admin");
   revalidatePath("/san-pham");

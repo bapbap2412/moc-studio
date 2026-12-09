@@ -2,7 +2,7 @@
 
 import { randomInt, randomUUID } from "node:crypto";
 import type { PoolConnection, ResultSetHeader, RowDataPacket } from "mysql2/promise";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import pool from "@/lib/db";
 import { getSession } from "@/lib/session";
 import { PHONE_REGEX } from "@/lib/admin-server";
@@ -228,6 +228,7 @@ export async function submitCustomerOrder(formData: FormData): Promise<CheckoutR
     );
 
     await conn.commit();
+    updateTag("store-products");
     await sendOrderEmail({ to: session.email, code, status: "pending", paymentStatus: "unpaid", created: true });
     revalidatePath("/tai-khoan");
     revalidatePath("/gio-hang");

@@ -1,7 +1,7 @@
 "use server";
 
 import type { RowDataPacket } from "mysql2/promise";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import pool from "@/lib/db";
 import { recordAdminAudit } from "@/lib/admin-audit";
 import { getCurrentAdminSession, type ActionResult, UNAUTHORIZED } from "@/lib/admin-server";
@@ -54,6 +54,7 @@ export async function resolveCustomerOrderRequest(formData: FormData): Promise<A
     }
     await conn.execute("UPDATE customer_order_requests SET status = ?, admin_note = ? WHERE id = ?", [decision, adminNote || null, requestId]);
     await conn.commit();
+    updateTag("store-products");
     revalidatePath("/admin/yeu-cau-don-hang");
     revalidatePath(`/tai-khoan/don-hang/${row.order_id}`);
     revalidatePath("/tai-khoan");

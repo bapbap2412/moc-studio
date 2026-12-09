@@ -1,7 +1,7 @@
 "use server";
 
 import { randomInt, randomUUID } from "node:crypto";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import type { PoolConnection, ResultSetHeader, RowDataPacket } from "mysql2/promise";
 import pool from "@/lib/db";
 import { recordAdminAudit } from "@/lib/admin-audit";
@@ -143,6 +143,7 @@ function generateOrderCode() {
 }
 
 function revalidateOrderPages() {
+  updateTag("store-products");
   revalidatePath("/admin/don-hang");
   revalidatePath("/admin/khach-hang");
   revalidatePath("/admin/san-pham");

@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import type { RowDataPacket } from "mysql2/promise";
 import pool from "@/lib/db";
 import { recordAdminAudit } from "@/lib/admin-audit";
@@ -17,6 +17,7 @@ export async function setReviewVisible(id: number, visible: boolean): Promise<Ac
   );
   if (!rows.length) return { ok: false, message: "Không tìm thấy đánh giá." };
   await pool.execute("UPDATE reviews SET is_visible = ? WHERE id = ?", [visible ? 1 : 0, id]);
+  updateTag("store-products");
   await recordAdminAudit(visible ? "review.publish" : "review.hide", "review", id);
   revalidatePath("/admin/danh-gia");
   revalidatePath(`/san-pham/${String(rows[0].slug)}`);
@@ -31,6 +32,7 @@ export async function saveReviewReply(id: number, reply: string): Promise<Action
   if (!rows.length) return { ok: false, message: "Không tìm thấy đánh giá." };
   const content = reply.trim();
   await pool.execute("UPDATE reviews SET admin_reply=?, admin_replied_at=IF(?='', NULL, NOW()) WHERE id=?", [content || null, content, id]);
+  updateTag("store-products");
   await recordAdminAudit(content ? "review.reply" : "review.reply_clear", "review", id);
   revalidatePath("/admin/danh-gia");
   revalidatePath(`/san-pham/${String(rows[0].slug)}`);
