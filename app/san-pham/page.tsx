@@ -1,9 +1,10 @@
 import type { Metadata } from 'next'
+import Link from 'next/link'
 import { ProductCard } from '@/components/product-card'
 import { ShopFilters } from '@/components/shop/shop-filters'
 import { SortSelect } from '@/components/shop/sort-select'
 import { PRODUCT_TYPES, type ProductFilters, type ProductType } from '@/lib/data'
-import { filterStoreProducts, getStoreCatalog, getStoreProducts } from '@/lib/store-products'
+import { getStoreCatalog, getStoreProductsPage } from '@/lib/store-products'
 
 export const metadata: Metadata = {
   title: 'Sản phẩm',
@@ -16,24 +17,39 @@ function param(value: string | string[] | undefined) {
   return Array.isArray(value) ? value[0] : value
 }
 
+function pageHref(searchParams: Record<string, string | string[] | undefined>, page: number) {
+  const params = new URLSearchParams()
+  for (const [key, value] of Object.entries(searchParams)) {
+    if (key === 'page' || value === undefined) continue
+    for (const item of Array.isArray(value) ? value : [value]) params.append(key, item)
+  }
+  if (page > 1) params.set('page', String(page))
+  const query = params.toString()
+  return query ? `/san-pham?${query}` : '/san-pham'
+}
+
 export default async function ProductsPage({ searchParams }: { searchParams: SearchParams }) {
   const sp = await searchParams
   const sort = param(sp.sort)
   const type = param(sp.type)
   const maxPrice = Number(param(sp.maxPrice))
+  const requestedPage = Number(param(sp.page))
 
   const filters: ProductFilters = {
     category: param(sp.category),
     type: type && Object.prototype.hasOwnProperty.call(PRODUCT_TYPES, type) ? type as ProductType : undefined,
     q: param(sp.q),
-    sizes: param(sp.sizes)?.split(',').filter(Boolean),
-    colors: param(sp.colors)?.split(',').filter(Boolean),
+    sizes: param(sp.sizes)?.split(',').filter((value) => value.length <= 20).slice(0, 10),
+    colors: param(sp.colors)?.split(',').filter((value) => value.length <= 50).slice(0, 10),
     maxPrice: Number.isFinite(maxPrice) && maxPrice > 0 ? maxPrice : undefined,
     sort: sort === 'price-asc' || sort === 'price-desc' || sort === 'newest' ? sort : undefined,
   }
 
-  const [allProducts, catalog] = await Promise.all([getStoreProducts(), getStoreCatalog()])
-  const results = filterStoreProducts(allProducts, filters, catalog)
+  const [productPage, catalog] = await Promise.all([
+    getStoreProductsPage(filters, requestedPage, 12),
+    getStoreCatalog(),
+  ])
+  const results = productPage.products
   const category = catalog.categories.find((c) => c.slug === filters.category)
   const title = filters.q ? `Kết quả cho “${filters.q}”` : (category?.name ?? 'Tất cả sản phẩm')
 
@@ -49,7 +65,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Sea
       <div className="mt-4 flex flex-col gap-4 border-b border-border pb-6 md:flex-row md:items-end md:justify-between">
         <div>
           <h1 className="font-serif text-4xl md:text-5xl">{title}</h1>
-          <p className="mt-2 text-sm text-muted-foreground">{results.length} sản phẩm</p>
+          <p className="mt-2 text-sm text-muted-foreground">{productPage.total} sản phẩm</p>
         </div>
         <SortSelect />
       </div>
@@ -68,6 +84,17 @@ export default async function ProductsPage({ searchParams }: { searchParams: Sea
               <p className="font-serif text-2xl">Không tìm thấy sản phẩm</p>
               <p className="text-sm text-muted-foreground">Hãy thử bỏ bớt bộ lọc hoặc tìm với từ khóa khác.</p>
             </div>
+          )}
+          {productPage.totalPages > 1 && (
+            <nav aria-label="Phân trang sản phẩm" className="mt-10 flex items-center justify-center gap-5">
+              {productPage.page > 1 ? (
+                <Link href={pageHref(sp, productPage.page - 1)} className="text-sm underline underline-offset-4">Trước</Link>
+              ) : <span className="text-sm text-muted-foreground">Trước</span>}
+              <span className="text-sm text-muted-foreground">Trang {productPage.page} / {productPage.totalPages}</span>
+              {productPage.page < productPage.totalPages ? (
+                <Link href={pageHref(sp, productPage.page + 1)} className="text-sm underline underline-offset-4">Sau</Link>
+              ) : <span className="text-sm text-muted-foreground">Sau</span>}
+            </nav>
           )}
         </div>
       </div>

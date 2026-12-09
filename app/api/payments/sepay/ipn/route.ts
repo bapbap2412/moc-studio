@@ -1,5 +1,7 @@
+import { after } from "next/server";
 import { NextResponse } from "next/server";
 import { handleSePayIpn, type SePayIpn } from "@/lib/payment/sepay";
+import { processOrderEmailOutbox } from "@/lib/order-email-outbox";
 
 export const runtime = "nodejs";
 
@@ -16,6 +18,12 @@ export async function POST(request: Request) {
 
   try {
     const result = await handleSePayIpn(request.headers.get("x-secret-key"), payload as SePayIpn);
+    if (result.status === 200 && result.body.success && result.body.message !== "Already processed") {
+      after(async () => {
+        try { await processOrderEmailOutbox(2); }
+        catch (error) { console.error("SePay post-response email delivery failed:", error instanceof Error ? error.message : "Unknown error"); }
+      });
+    }
     return NextResponse.json(result.body, { status: result.status });
   } catch (error) {
     console.error("SePay IPN processing failed:", error instanceof Error ? error.message : "Unknown error");

@@ -164,6 +164,111 @@ export async function getStoreProducts(): Promise<Product[]> {
   return getCachedStoreProducts();
 }
 
+export type StoreProductPage = {
+  products: Product[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+};
+
+async function readStoreProductsPage(
+  filters: ProductFilters,
+  requestedPage: number,
+  requestedPageSize: number,
+): Promise<StoreProductPage> {
+  const pageSize = Math.max(1, Math.min(48, Math.trunc(requestedPageSize) || 12));
+  try {
+    const where = ["p.status = 'active'"];
+    const values: Array<string | number> = [];
+
+    if (filters.category) {
+      where.push("EXISTS (SELECT 1 FROM categories fc WHERE fc.id = p.category_id AND fc.slug = ?)");
+      values.push(filters.category.slice(0, 120));
+    }
+    if (filters.type && Object.prototype.hasOwnProperty.call(PRODUCT_TYPES, filters.type)) {
+      where.push("p.product_type = ?");
+      values.push(filters.type);
+    }
+    const query = filters.q?.trim().slice(0, 100);
+    if (query) {
+      where.push("p.name LIKE ?");
+      values.push(`%${query}%`);
+    }
+    if (filters.maxPrice && Number.isFinite(filters.maxPrice) && filters.maxPrice > 0) {
+      where.push("COALESCE(p.sale_price, p.base_price) <= ?");
+      values.push(Math.trunc(filters.maxPrice));
+    }
+
+    const sizeNames = [...new Set((filters.sizes ?? []).filter((value) => value.length <= 20))].slice(0, 10);
+    if (sizeNames.length) {
+      where.push(`EXISTS (
+        SELECT 1 FROM product_variants fsv JOIN sizes fs ON fs.id = fsv.size_id
+        WHERE fsv.product_id = p.id AND fs.name IN (${sizeNames.map(() => "?").join(", ")})
+      )`);
+      values.push(...sizeNames);
+    }
+    const colorNames = [...new Set((filters.colors ?? []).filter((value) => value.length <= 50))].slice(0, 10);
+    if (colorNames.length) {
+      where.push(`EXISTS (
+        SELECT 1 FROM product_variants fcv JOIN colors fc ON fc.id = fcv.color_id
+        WHERE fcv.product_id = p.id AND fc.name IN (${colorNames.map(() => "?").join(", ")})
+      )`);
+      values.push(...colorNames);
+    }
+
+    const clause = where.join(" AND ");
+    const [countRows] = await pool.execute<RowDataPacket[]>(
+      `SELECT COUNT(*) AS total FROM products p WHERE ${clause}`,
+      values,
+    );
+    const total = Number(countRows[0]?.total ?? 0);
+    const totalPages = Math.max(1, Math.ceil(total / pageSize));
+    const page = Math.min(Math.max(1, Math.trunc(requestedPage) || 1), totalPages);
+    const sort = filters.sort === "price-asc"
+      ? "COALESCE(p.sale_price, p.base_price) ASC, p.created_at DESC"
+      : filters.sort === "price-desc"
+        ? "COALESCE(p.sale_price, p.base_price) DESC, p.created_at DESC"
+        : "p.created_at DESC";
+    const [rows] = await pool.execute<ProductRow[]>(
+      `${PRODUCT_SELECT} WHERE ${clause} ORDER BY ${sort} LIMIT ? OFFSET ?`,
+      [...values, pageSize, (page - 1) * pageSize],
+    );
+    if (!rows.length) return { products: [], total, page, pageSize, totalPages };
+
+    const ids = rows.map((row) => String(row.id));
+    const placeholders = ids.map(() => "?").join(", ");
+    const [variantRows] = await pool.query<RowDataPacket[]>(
+      `${VARIANT_SELECT} WHERE pv.product_id IN (${placeholders}) ORDER BY pv.id`,
+      ids,
+    );
+    return { products: mapStoreProductRows(rows, variantRows), total, page, pageSize, totalPages };
+  } catch (error) {
+    console.error("Store product page query error:", error);
+    const fallbackProducts = filterStoreProducts(sampleProducts, filters);
+    const total = fallbackProducts.length;
+    const totalPages = Math.max(1, Math.ceil(total / pageSize));
+    const page = Math.min(Math.max(1, Math.trunc(requestedPage) || 1), totalPages);
+    const start = (page - 1) * pageSize;
+    return { products: fallbackProducts.slice(start, start + pageSize), total, page, pageSize, totalPages };
+  }
+}
+
+const getCachedStoreProductsPage = unstable_cache(readStoreProductsPage, ["store-product-page-v1"], {
+  revalidate: 30,
+  tags: ["store-products"],
+});
+
+export async function getStoreProductsPage(
+  filters: ProductFilters,
+  page: number,
+  pageSize = 12,
+): Promise<StoreProductPage> {
+  // Don't create shared cache entries from arbitrary text searches.
+  if (filters.q?.trim()) return readStoreProductsPage(filters, page, pageSize);
+  return getCachedStoreProductsPage(filters, page, pageSize);
+}
+
 async function readHomeStoreProducts(): Promise<Product[]> {
   try {
     const [[featuredRows], [newRows]] = await Promise.all([

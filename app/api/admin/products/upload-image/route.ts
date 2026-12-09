@@ -20,6 +20,13 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Bạn cần đăng nhập bằng tài khoản quản trị." }, { status: 403 });
   }
 
+  if (!process.env.BLOB_READ_WRITE_TOKEN?.trim()) {
+    return NextResponse.json(
+      { error: "Vercel Blob chưa được cấu hình. Hãy đặt BLOB_READ_WRITE_TOKEN rồi thử lại." },
+      { status: 503 },
+    );
+  }
+
   let file: FormDataEntryValue | null;
   try {
     file = (await request.formData()).get("image");

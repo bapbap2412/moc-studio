@@ -2,7 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 import type { RowDataPacket } from "mysql2/promise";
 import { SePayPgClient } from "sepay-pg-node";
 import pool from "@/lib/db";
-import { sendOrderEmail } from "@/lib/order-email";
+import { confirmOrderPayment } from "@/lib/payment/confirm-order-payment";
 
 function getConfig() {
   const merchantId = process.env.SEPAY_MERCHANT_ID?.trim();
@@ -124,38 +124,16 @@ export async function handleSePayIpn(providedSecret: string | null, payload: SeP
     return { status: 400, body: { success: false, message: "Invalid payment notification" } };
   }
 
-  const [orders] = await pool.execute<RowDataPacket[]>(
-    "SELECT id,total,payment_method,payment_status,status,email FROM orders WHERE code = ? LIMIT 1",
-    [orderCode],
-  );
-  const order = orders[0];
-  if (!order || order.payment_method !== "sepay") {
-    return { status: 404, body: { success: false, message: "Order not found" } };
+  const outcome = await confirmOrderPayment({
+    code: orderCode,
+    method: "sepay",
+    amount: orderAmount,
+    note: "Thanh toán SePay được xác nhận",
+  });
+  if (outcome === "confirmed" || outcome === "already_paid") {
+    return { status: 200, body: { success: true, ...(outcome === "already_paid" ? { message: "Already processed" } : {}) } };
   }
-  if (Number(order.total) !== orderAmount) {
-    return { status: 400, body: { success: false, message: "Amount mismatch" } };
-  }
-  if (order.payment_status === "paid") return { status: 200, body: { success: true, message: "Already processed" } };
-  if (order.payment_status !== "unpaid") {
-    return { status: 409, body: { success: false, message: "Order is not payable" } };
-  }
-
-  const [result] = await pool.execute(
-    `UPDATE orders SET payment_status = 'paid'
-     WHERE code = ? AND payment_method = 'sepay' AND payment_status = 'unpaid' AND total = ?`,
-    [orderCode, orderAmount],
-  );
-  if ((result as { affectedRows?: number }).affectedRows === 1) {
-    await pool.execute("INSERT INTO order_status_history (order_id, status, payment_status, note) VALUES (?, ?, 'paid', ?)", [order.id, String(order.status), "Thanh toán SePay được xác nhận"]);
-    await sendOrderEmail({ to: String(order.email), code: orderCode, status: String(order.status), paymentStatus: "paid" });
-    return { status: 200, body: { success: true } };
-  }
-
-  const [paidRows] = await pool.execute<RowDataPacket[]>(
-    "SELECT 1 FROM orders WHERE code = ? AND payment_method = 'sepay' AND payment_status = 'paid' AND total = ? LIMIT 1",
-    [orderCode, orderAmount],
-  );
-  return paidRows.length
-    ? { status: 200, body: { success: true, message: "Already processed" } }
-    : { status: 409, body: { success: false, message: "Order is not payable" } };
+  if (outcome === "not_found") return { status: 404, body: { success: false, message: "Order not found" } };
+  if (outcome === "amount_mismatch") return { status: 400, body: { success: false, message: "Amount mismatch" } };
+  return { status: 409, body: { success: false, message: "Order is not payable" } };
 }

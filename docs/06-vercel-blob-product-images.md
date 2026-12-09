@@ -10,6 +10,8 @@ Endpoint quản trị `POST /api/admin/products/upload-image` lưu ảnh lên Ve
 
 Để chạy upload từ máy local, thêm `BLOB_READ_WRITE_TOKEN` của store vào `.env.local`. Không commit token hoặc gửi token qua chat. Khi phát triển bằng Vercel CLI với project đã liên kết, có thể lấy biến môi trường bằng `vercel env pull .env.local`.
 
+`pnpm run check:production` yêu cầu biến này có trong môi trường production. Endpoint upload trả HTTP 503 kèm hướng dẫn nếu token chưa được cấu hình. Workspace này không thể đọc Environment Variables trong project Vercel; hãy chạy preflight trong môi trường đã pull đúng biến để xác nhận cấu hình.
+
 ## Giới hạn và kiểm tra
 
 API chỉ nhận JPEG, PNG và WebP; nội dung tệp được kiểm tra chữ ký trước khi tải lên. Giới hạn là 4 MB để phần multipart vẫn nằm dưới giới hạn request 4,5 MB của Vercel Functions. Ảnh đã tải lên có URL Blob công khai và được lưu trong trường URL ảnh sản phẩm.

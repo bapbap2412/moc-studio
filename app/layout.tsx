@@ -29,7 +29,9 @@ export const viewport: Viewport = {
   themeColor: '#f6f2ec',
 }
 
-export const dynamic = 'force-dynamic'
+// Public, request-independent pages can be served from the ISR cache. Routes
+// that use cookies, search params, or live product data opt into dynamic render.
+export const revalidate = 60
 
 export default async function RootLayout({
   children,

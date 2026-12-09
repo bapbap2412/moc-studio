@@ -81,6 +81,7 @@ async function main() {
     "SITE_URL", "BANK_NAME", "BANK_ACCOUNT_NO", "BANK_ACCOUNT_NAME",
     "VNPAY_ENVIRONMENT", "VNPAY_TMN_CODE", "VNPAY_HASH_SECRET",
     "RESEND_API_KEY", "EMAIL_FROM",
+    "BLOB_READ_WRITE_TOKEN", "CRON_SECRET",
   ];
   const required = databaseOnly ? databaseRequired : [...databaseRequired, ...productionRequired];
   const missing = required.filter((key) => !process.env[key]?.trim());
@@ -91,6 +92,9 @@ async function main() {
   if (process.env.DB_PASSWORD === "change-me") throw new Error("DB_PASSWORD still uses the sample value.");
   if (!databaseOnly && (process.env.SESSION_SECRET!.length < 32 || /replace-with|change-me|example/i.test(process.env.SESSION_SECRET!))) {
     throw new Error("SESSION_SECRET must be a unique random value at least 32 characters long.");
+  }
+  if (!databaseOnly && (process.env.CRON_SECRET!.length < 32 || /replace-with|change-me|example/i.test(process.env.CRON_SECRET!))) {
+    throw new Error("CRON_SECRET must be a unique random value at least 32 characters long.");
   }
   if (!databaseOnly && process.env.VNPAY_ENVIRONMENT !== "production") throw new Error("VNPAY_ENVIRONMENT must be production for a production preflight.");
 
@@ -149,13 +153,13 @@ async function main() {
 
     const [tableRows] = await connection.execute<mysql.RowDataPacket[]>(
       `SELECT table_name FROM information_schema.tables
-       WHERE table_schema = ? AND table_name IN ('orders','coupons','reviews','wishlists','product_variants','product_colors','loyalty_points','password_reset_tokens','store_settings','order_status_history','customer_order_requests','api_rate_limits')`,
+       WHERE table_schema = ? AND table_name IN ('orders','coupons','reviews','wishlists','product_variants','product_colors','loyalty_points','password_reset_tokens','store_settings','order_status_history','customer_order_requests','api_rate_limits','email_outbox')`,
       [dbName],
     );
     const tables = new Set(tableRows.map((row) => String(row.table_name)));
-    const requiredTables = ["orders", "coupons", "reviews", "wishlists", "product_variants", "product_colors", "loyalty_points", "password_reset_tokens", "store_settings", "order_status_history", "customer_order_requests", "api_rate_limits"];
+    const requiredTables = ["orders", "coupons", "reviews", "wishlists", "product_variants", "product_colors", "loyalty_points", "password_reset_tokens", "store_settings", "order_status_history", "customer_order_requests", "api_rate_limits", "email_outbox"];
     const missingTables = requiredTables.filter((table) => !tables.has(table));
-    if (missingTables.length) throw new Error(`Missing expected MySQL tables: ${missingTables.join(", ")}. Run migrations 021 and 023 for order tracking, customer requests, and shared rate limits.`);
+    if (missingTables.length) throw new Error(`Missing expected MySQL tables: ${missingTables.join(", ")}. Run migrations 021 and 023-024 for order tracking, shared rate limits, and the email outbox.`);
 
     const [featureColumns] = await connection.execute<mysql.RowDataPacket[]>(
       `SELECT table_name, column_name FROM information_schema.columns

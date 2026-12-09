@@ -8,22 +8,29 @@ import { ReviewForm } from "@/components/product/review-form";
 type ReviewRow = RowDataPacket & { rating: number; comment: string | null; admin_reply: string | null; full_name: string; created_at: string };
 
 export async function ReviewsList({ productId, slug }: { productId: string; slug: string }) {
-  const [rows] = await pool.execute<ReviewRow[]>(
-    `SELECT r.rating, r.comment, r.admin_reply, u.full_name, DATE_FORMAT(r.created_at, '%d/%m/%Y') AS created_at
-     FROM reviews r JOIN users u ON u.id = r.user_id
-     WHERE r.product_id = ? AND r.is_visible = 1 ORDER BY r.created_at DESC LIMIT 50`,
-    [productId],
-  );
   const session = await getSession();
+  let rows: ReviewRow[] = [];
   let eligible = false;
-  if (session?.role === "customer") {
-    const [orders] = await pool.execute<RowDataPacket[]>(
-      `SELECT 1 FROM order_items oi JOIN product_variants pv ON pv.id = oi.variant_id
-       JOIN orders o ON o.id = oi.order_id
-       WHERE pv.product_id = ? AND o.user_id = ? AND o.status = 'completed' LIMIT 1`,
-      [productId, session.userId],
+  try {
+    const [reviewRows] = await pool.execute<ReviewRow[]>(
+      `SELECT r.rating, r.comment, r.admin_reply, u.full_name, DATE_FORMAT(r.created_at, '%d/%m/%Y') AS created_at
+       FROM reviews r JOIN users u ON u.id = r.user_id
+       WHERE r.product_id = ? AND r.is_visible = 1 ORDER BY r.created_at DESC LIMIT 50`,
+      [productId],
     );
-    eligible = orders.length > 0;
+    rows = reviewRows;
+    if (session?.role === "customer") {
+      const [orders] = await pool.execute<RowDataPacket[]>(
+        `SELECT 1 FROM order_items oi JOIN product_variants pv ON pv.id = oi.variant_id
+         JOIN orders o ON o.id = oi.order_id
+         WHERE pv.product_id = ? AND o.user_id = ? AND o.status = 'completed' LIMIT 1`,
+        [productId, session.userId],
+      );
+      eligible = orders.length > 0;
+    }
+  } catch (error) {
+    if (process.env.NODE_ENV === "production") throw error;
+    console.warn("Product reviews are unavailable in development without a database connection.");
   }
 
   return (

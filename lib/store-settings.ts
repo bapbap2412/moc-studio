@@ -42,8 +42,8 @@ async function readStoreSettings(): Promise<StoreSettings> {
     };
   } catch (error) {
     if (dbErrorCode(error) === "ER_NO_SUCH_TABLE") return DEFAULT_STORE_SETTINGS;
-    if (process.env.NODE_ENV !== "production") {
-      console.warn("Store settings database is unavailable in development; using defaults.");
+    if (process.env.NODE_ENV !== "production" || process.env.NEXT_PHASE === "phase-production-build") {
+      console.warn("Store settings database is unavailable during local development/build; using defaults.");
       return DEFAULT_STORE_SETTINGS;
     }
     throw error;
@@ -56,5 +56,8 @@ const getCachedStoreSettings = unstable_cache(readStoreSettings, ["store-setting
 });
 
 export async function getStoreSettings(): Promise<StoreSettings> {
+  // Keep production builds independent of the database. Static pages that use
+  // defaults at build time are revalidated shortly after deployment.
+  if (process.env.NEXT_PHASE === "phase-production-build") return readStoreSettings();
   return getCachedStoreSettings();
 }

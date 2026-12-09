@@ -2,7 +2,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { isIP } from "node:net";
 import type { RowDataPacket } from "mysql2/promise";
 import pool from "@/lib/db";
-import { sendOrderEmail } from "@/lib/order-email";
+import { confirmOrderPayment } from "@/lib/payment/confirm-order-payment";
 
 type VnpayEnvironment = "sandbox" | "production" | "test";
 type VnpayConfig = {
@@ -148,33 +148,13 @@ export async function handleVnpayIpn(searchParams: URLSearchParams) {
     return { RspCode: "04", Message: "Invalid order amount" };
   }
   const amount = amountInCents / 100;
-  const [orders] = await pool.execute<RowDataPacket[]>(
-    "SELECT id,total,payment_method,payment_status,status,email FROM orders WHERE code = ? LIMIT 1",
-    [orderCode],
-  );
-  const order = orders[0];
-  if (!order || order.payment_method !== "ewallet") return { RspCode: "01", Message: "Order not found" };
-  if (Number(order.total) !== amount) return { RspCode: "04", Message: "Amount mismatch" };
-  if (order.payment_status === "paid") return { RspCode: "02", Message: "Order already confirmed" };
   if (params.vnp_ResponseCode !== "00" || params.vnp_TransactionStatus !== "00") {
     return { RspCode: "00", Message: "Payment result recorded" };
   }
-
-  const [result] = await pool.execute(
-    `UPDATE orders SET payment_status = 'paid'
-     WHERE code = ? AND payment_method = 'ewallet' AND payment_status = 'unpaid' AND total = ?`,
-    [orderCode, amount],
-  );
-  const affectedRows = (result as { affectedRows?: number }).affectedRows ?? 0;
-  if (affectedRows === 1) {
-    await pool.execute("INSERT INTO order_status_history (order_id, status, payment_status, note) VALUES (?, ?, 'paid', ?)", [order.id, String(order.status), "Thanh toán VNPay được xác nhận"]);
-    await sendOrderEmail({ to: String(order.email), code: orderCode, status: String(order.status), paymentStatus: "paid" });
-    return { RspCode: "00", Message: "Confirm Success" };
-  }
-
-  const [paidRows] = await pool.execute<RowDataPacket[]>(
-    "SELECT 1 FROM orders WHERE code = ? AND payment_method = 'ewallet' AND payment_status = 'paid' AND total = ? LIMIT 1",
-    [orderCode, amount],
-  );
-  return paidRows.length ? { RspCode: "02", Message: "Order already confirmed" } : { RspCode: "01", Message: "Order not eligible" };
+  const outcome = await confirmOrderPayment({ code: orderCode, method: "ewallet", amount, note: "Thanh toán VNPay được xác nhận" });
+  if (outcome === "confirmed") return { RspCode: "00", Message: "Confirm Success" };
+  if (outcome === "already_paid") return { RspCode: "02", Message: "Order already confirmed" };
+  if (outcome === "amount_mismatch") return { RspCode: "04", Message: "Amount mismatch" };
+  if (outcome === "not_found") return { RspCode: "01", Message: "Order not found" };
+  return { RspCode: "01", Message: "Order not eligible" };
 }

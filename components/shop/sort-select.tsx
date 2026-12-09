@@ -9,6 +9,7 @@ export function SortSelect() {
 
   function onChange(value: string) {
     const params = new URLSearchParams(searchParams.toString())
+    params.delete('page')
     if (value) params.set('sort', value)
     else params.delete('sort')
     router.push(`${pathname}?${params.toString()}`, { scroll: false })
