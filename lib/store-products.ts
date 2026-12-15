@@ -231,9 +231,12 @@ async function readStoreProductsPage(
       : filters.sort === "price-desc"
         ? "COALESCE(p.sale_price, p.base_price) DESC, p.created_at DESC"
         : "p.created_at DESC";
+    const offset = (page - 1) * pageSize;
     const [rows] = await pool.execute<ProductRow[]>(
-      `${PRODUCT_SELECT} WHERE ${clause} ORDER BY ${sort} LIMIT ? OFFSET ?`,
-      [...values, pageSize, (page - 1) * pageSize],
+      // TiDB rejects bound parameters for LIMIT/OFFSET. Both values are
+      // integers derived from the validated page and pageSize above.
+      `${PRODUCT_SELECT} WHERE ${clause} ORDER BY ${sort} LIMIT ${pageSize} OFFSET ${offset}`,
+      values,
     );
     if (!rows.length) return { products: [], total, page, pageSize, totalPages };
 
