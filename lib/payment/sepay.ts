@@ -7,8 +7,9 @@ import { confirmOrderPayment } from "@/lib/payment/confirm-order-payment";
 function getConfig() {
   const merchantId = process.env.SEPAY_MERCHANT_ID?.trim();
   const secretKey = process.env.SEPAY_SECRET_KEY?.trim();
+  const ipnSecretKey = process.env.SEPAY_IPN_SECRET_KEY?.trim();
   const siteUrl = process.env.SITE_URL?.trim().replace(/\/$/, "");
-  if (process.env.SEPAY_ENV !== "sandbox" || !merchantId || !secretKey || !siteUrl) return null;
+  if (process.env.SEPAY_ENV !== "sandbox" || !merchantId || !secretKey || !ipnSecretKey || !siteUrl) return null;
 
   let site: URL;
   try {
@@ -17,7 +18,7 @@ function getConfig() {
     return null;
   }
   if (site.protocol !== "https:") return null;
-  return { merchantId, secretKey, siteUrl };
+  return { merchantId, secretKey, ipnSecretKey, siteUrl };
 }
 
 export function isSePayConfigured() {
@@ -102,7 +103,7 @@ function parseAmount(value: unknown) {
 
 export async function handleSePayIpn(providedSecret: string | null, payload: SePayIpn) {
   const config = getConfig();
-  if (!config || !secretMatches(providedSecret, config.secretKey)) {
+  if (!config || !secretMatches(providedSecret, config.ipnSecretKey)) {
     return { status: 401, body: { success: false, message: "Unauthorized" } };
   }
 

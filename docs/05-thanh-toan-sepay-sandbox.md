@@ -9,11 +9,12 @@ Set these values in the hosting provider's secret environment settings:
 ```dotenv
 SEPAY_ENV=sandbox
 SEPAY_MERCHANT_ID=<sandbox merchant id>
-SEPAY_SECRET_KEY=<sandbox secret key>
+SEPAY_SECRET_KEY=<sandbox merchant secret key>
+SEPAY_IPN_SECRET_KEY=<IPN secret key configured on the SePay IPN page>
 SITE_URL=https://<public-staging-domain>
 ```
 
-Never commit credentials or expose them in `NEXT_PUBLIC_` variables. `SITE_URL` must be a public HTTPS origin so SePay can reach the IPN endpoint.
+`SEPAY_SECRET_KEY` is the Merchant Secret Key used to sign the checkout form. `SEPAY_IPN_SECRET_KEY` is the separate key configured for IPN authentication in SePay. Never commit either credential or expose them in `NEXT_PUBLIC_` variables. `SITE_URL` must be a public HTTPS origin so SePay can reach the IPN endpoint.
 
 ## Creating a payment
 
