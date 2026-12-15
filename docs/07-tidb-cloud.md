@@ -26,7 +26,7 @@ Run each migration once with a database owner account. Use the least-privileged 
 3. Run `010a_tidb_enable_check_constraints.sql`. Confirm the returned value is `1`. This setting persists at cluster level and requires permission to change global variables.
 4. Run `010_enforce_integrity.sql`, then `011_add_user_active_status.sql`.
 5. Skip `012_mysql57_integrity_triggers.sql`; it creates triggers, which TiDB does not support.
-6. Run `013_add_review_visibility.sql` through `024_create_email_outbox.sql` in order. Migration 013 uses a CHECK constraint instead of triggers; migration 023 creates the shared rate-limit buckets; migration 024 creates the payment email outbox.
+6. Run `013_add_review_visibility.sql` through `025_add_store_warranty_policy.sql` in order. Migration 013 uses a CHECK constraint instead of triggers; migration 023 creates shared rate-limit buckets; migration 024 creates the payment email outbox; migration 025 adds the editable warranty policy.
 
 Do not import a MySQL dump that contains `CREATE PROCEDURE` or `CREATE TRIGGER`; use the migration files above. If a previous attempt partially applied migration 013 and `reviews.is_visible` already exists, do not rerun 013. Check for `chk_reviews_visibility`; if it is missing, add it once with:
 

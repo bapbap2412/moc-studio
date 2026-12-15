@@ -3,13 +3,15 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { Check, Minus, Plus, Star } from 'lucide-react'
+import { Camera, Check, Minus, Plus, Star } from 'lucide-react'
 import { useCart } from '@/components/cart-provider'
 import { effectivePrice, type Product } from '@/lib/data'
 import { formatPrice } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { WishlistButton } from '@/components/product/wishlist-button'
 import { SizeAssistant } from '@/components/product/size-assistant'
+import { VirtualTryOnModal } from '@/components/product/virtual-try-on-modal'
+import { isVirtualTryOnSupported } from '@/lib/virtual-try-on'
 
 export function ProductPurchase({ product, shippingFee, freeShippingThreshold, returnDays }: { product: Product; shippingFee: number; freeShippingThreshold: number; returnDays: number }) {
   const { addItem } = useCart()
@@ -19,6 +21,9 @@ export function ProductPurchase({ product, shippingFee, freeShippingThreshold, r
   const [quantity, setQuantity] = useState(1)
   const [added, setAdded] = useState(false)
   const [error, setError] = useState('')
+  const [tryOnOpen, setTryOnOpen] = useState(false)
+  const [checkingTryOn, setCheckingTryOn] = useState(false)
+  const supportsTryOn = isVirtualTryOnSupported(product.productType)
 
   const stockFor = (sId: number) =>
     product.variants.find((v) => v.colorId === colorId && v.sizeId === sId)?.stockQuantity ?? 0
@@ -27,6 +32,38 @@ export function ProductPurchase({ product, shippingFee, freeShippingThreshold, r
   const stock = variant?.stockQuantity ?? 0
   const color = product.colorOptions.find((item) => item.id === colorId)
 
+  async function requireSession() {
+    try {
+      const response = await fetch('/api/auth/me', { cache: 'no-store' })
+      const session = await response.json() as { authenticated?: boolean; user?: { role?: string } | null }
+      if (!session.authenticated) {
+        window.location.assign(`/dang-nhap?returnTo=${encodeURIComponent(pathname)}`)
+        return null
+      }
+      return session
+    } catch {
+      setError('Không thể kiểm tra đăng nhập. Vui lòng thử lại.')
+      return null
+    }
+  }
+
+  async function handleOpenTryOn() {
+    if (checkingTryOn) return
+    setError('')
+    setCheckingTryOn(true)
+    try {
+      const session = await requireSession()
+      if (!session) return
+      if (session.user?.role !== 'customer') {
+        setError('Tài khoản quản trị không thể sử dụng chức năng mặc thử.')
+        return
+      }
+      setTryOnOpen(true)
+    } finally {
+      setCheckingTryOn(false)
+    }
+  }
+
   async function handleAdd() {
     if (!variant) {
       setError('Vui lòng chọn kích cỡ')
@@ -34,19 +71,10 @@ export function ProductPurchase({ product, shippingFee, freeShippingThreshold, r
     }
     if (stock === 0) return
 
-    try {
-      const response = await fetch('/api/auth/me', { cache: 'no-store' })
-      const session = await response.json()
-      if (!session.authenticated) {
-        window.location.assign(`/dang-nhap?returnTo=${encodeURIComponent(pathname)}`)
-        return
-      }
-      if (session.user?.role !== 'customer') {
-        setError('Tài khoản quản trị không thể thêm sản phẩm vào giỏ hàng.')
-        return
-      }
-    } catch {
-      setError('Không thể kiểm tra đăng nhập. Vui lòng thử lại.')
+    const session = await requireSession()
+    if (!session) return
+    if (session.user?.role !== 'customer') {
+      setError('Tài khoản quản trị không thể thêm sản phẩm vào giỏ hàng.')
       return
     }
 
@@ -197,11 +225,46 @@ export function ProductPurchase({ product, shippingFee, freeShippingThreshold, r
           )}
         </button>
       </div>
-      <WishlistButton productId={product.id} />
+      <div className="flex flex-wrap items-start gap-3">
+        <WishlistButton productId={product.id} />
+        {supportsTryOn && (
+          <button
+            type="button"
+            onClick={handleOpenTryOn}
+            disabled={checkingTryOn}
+            className="inline-flex h-11 flex-1 items-center justify-center gap-2 border border-border px-4 text-sm font-medium transition-colors hover:border-foreground hover:bg-muted disabled:opacity-50"
+          >
+            <Camera className="size-4" aria-hidden="true" />
+            {checkingTryOn ? 'Đang kiểm tra...' : 'Mặc thử với camera'}
+          </button>
+        )}
+      </div>
       {added && (
         <Link href="/gio-hang" className="-mt-3 text-center text-sm underline underline-offset-4">
           Xem giỏ hàng
         </Link>
+      )}
+      {supportsTryOn && (
+        <VirtualTryOnModal
+          open={tryOnOpen}
+          onClose={() => setTryOnOpen(false)}
+          product={product}
+          selectedColorId={colorId}
+          selectedSizeId={sizeId}
+          onColorChange={(nextColorId) => {
+            setColorId(nextColorId)
+            setQuantity(1)
+            setError('')
+          }}
+          onSizeChange={(nextSizeId) => {
+            setSizeId(nextSizeId)
+            setQuantity(1)
+            setError('')
+          }}
+          onAddToCart={handleAdd}
+          addedToCart={added}
+          cartError={error}
+        />
       )}
 
       <div className="divide-y divide-border border-y border-border">

@@ -6,11 +6,18 @@ import type { RowDataPacket } from "mysql2/promise";
 import pool from "@/lib/db";
 import { getSession } from "@/lib/session";
 
-type WishlistToggleResult = { ok: true; saved: boolean } | { ok: false; message: string };
+type WishlistToggleResult =
+  | { ok: true; saved: boolean }
+  | { ok: false; requiresLogin?: boolean; message: string };
 
 export async function toggleWishlist(productId: string): Promise<WishlistToggleResult> {
   const session = await getSession();
-  if (!session || session.role !== "customer") return { ok: false, message: "Đăng nhập tài khoản khách hàng để lưu sản phẩm." };
+  if (!session) {
+    return { ok: false, requiresLogin: true, message: "Vui lòng đăng nhập để lưu sản phẩm yêu thích." };
+  }
+  if (session.role !== "customer") {
+    return { ok: false, requiresLogin: false, message: "Tài khoản quản trị không thể lưu danh sách yêu thích." };
+  }
   if (!/^[0-9a-f-]{36}$/i.test(productId)) return { ok: false, message: "Sản phẩm không hợp lệ." };
 
   const [existing] = await pool.execute<ResultSetHeader>(

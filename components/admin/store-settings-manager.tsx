@@ -45,6 +45,9 @@ export function StoreSettingsManager({ settings }: { settings: StoreSettings }) 
         <Field label="Nội dung chính sách đổi trả" htmlFor="store-return-policy" className="sm:col-span-2">
           <textarea id="store-return-policy" name="return_policy" maxLength={2000} required defaultValue={settings.returnPolicy} className={textareaClass} />
         </Field>
+        <Field label="Chính sách bảo hành" htmlFor="store-warranty-policy" hint="Nhập thời hạn, điều kiện áp dụng, các trường hợp loại trừ và cách khách hàng gửi yêu cầu." className="sm:col-span-2">
+          <textarea id="store-warranty-policy" name="warranty_policy" maxLength={3000} defaultValue={settings.warrantyPolicy} className={textareaClass} />
+        </Field>
         <div className="sm:col-span-2">
           <FormActions onCancel={() => window.location.reload()} pending={pending} submitLabel="Lưu cài đặt" />
         </div>

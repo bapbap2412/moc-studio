@@ -39,7 +39,7 @@ export function CustomerOrderStatuses({
                 <div>
                   <p className="text-sm font-medium">Mã đơn {order.code}</p>
                   <p className="mt-1 text-xs text-muted-foreground">{order.created_at} · {formatPrice(order.total)}</p>
-                  <Link href={`/tai-khoan/don-hang/${order.id}`} className="mt-2 inline-block text-xs underline underline-offset-4">Chi tiết đơn hàng</Link>
+                  <Link href={`/tai-khoan/don-hang/${order.id}`} className="mt-2 inline-block text-xs underline underline-offset-4">Chi tiết đơn &amp; yêu cầu hủy / đổi trả</Link>
                 </div>
                 <div className="flex flex-wrap gap-2 text-xs">
                   <span className={`rounded-full px-3 py-1.5 ${orderStatus.badgeClass}`}>Đơn hàng: {orderStatus.label}</span>

@@ -15,6 +15,7 @@ export async function saveStoreSettings(formData: FormData): Promise<ActionResul
     freeShippingThreshold: Number(readText(formData, "free_shipping_threshold")),
     returnDays: Number(readText(formData, "return_days")),
     returnPolicy: readText(formData, "return_policy"),
+    warrantyPolicy: readText(formData, "warranty_policy"),
   };
   if (!settings.tagline || settings.tagline.length > 255) return { ok: false, message: "Mô tả cửa hàng là bắt buộc và tối đa 255 ký tự." };
   if (!/^[0-9+ ()-]{8,30}$/.test(settings.hotline)) return { ok: false, message: "Số hotline không hợp lệ." };
@@ -23,14 +24,15 @@ export async function saveStoreSettings(formData: FormData): Promise<ActionResul
   if (!Number.isSafeInteger(settings.freeShippingThreshold) || settings.freeShippingThreshold < 1 || settings.freeShippingThreshold > 1_000_000_000) return { ok: false, message: "Ngưỡng miễn phí giao hàng không hợp lệ." };
   if (!Number.isSafeInteger(settings.returnDays) || settings.returnDays < 0 || settings.returnDays > 365) return { ok: false, message: "Số ngày đổi trả phải từ 0 đến 365." };
   if (!settings.returnPolicy || settings.returnPolicy.length > 2000) return { ok: false, message: "Chính sách đổi trả là bắt buộc và tối đa 2000 ký tự." };
+  if (settings.warrantyPolicy.length > 3000) return { ok: false, message: "Chính sách bảo hành tối đa 3000 ký tự." };
 
   try {
     await pool.execute(
-      `INSERT INTO store_settings (id, tagline, hotline, store_address, shipping_fee, free_shipping_threshold, return_days, return_policy)
-       VALUES (1, ?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO store_settings (id, tagline, hotline, store_address, shipping_fee, free_shipping_threshold, return_days, return_policy, warranty_policy)
+       VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?)
        ON DUPLICATE KEY UPDATE tagline=VALUES(tagline), hotline=VALUES(hotline), store_address=VALUES(store_address),
-         shipping_fee=VALUES(shipping_fee), free_shipping_threshold=VALUES(free_shipping_threshold), return_days=VALUES(return_days), return_policy=VALUES(return_policy)`,
-      [settings.tagline, settings.hotline, settings.storeAddress, settings.shippingFee, settings.freeShippingThreshold, settings.returnDays, settings.returnPolicy],
+         shipping_fee=VALUES(shipping_fee), free_shipping_threshold=VALUES(free_shipping_threshold), return_days=VALUES(return_days), return_policy=VALUES(return_policy), warranty_policy=VALUES(warranty_policy)`,
+      [settings.tagline, settings.hotline, settings.storeAddress, settings.shippingFee, settings.freeShippingThreshold, settings.returnDays, settings.returnPolicy, settings.warrantyPolicy],
     );
   } catch (error) {
     console.error("Save store settings error:", error);
@@ -40,6 +42,6 @@ export async function saveStoreSettings(formData: FormData): Promise<ActionResul
   revalidatePath("/", "layout");
   revalidatePath("/admin/cai-dat");
   revalidatePath("/van-chuyen-thanh-toan");
-  await recordAdminAudit("store_settings.update", "store_settings", 1, { shippingFee: settings.shippingFee, freeShippingThreshold: settings.freeShippingThreshold, returnDays: settings.returnDays });
+  await recordAdminAudit("store_settings.update", "store_settings", 1, { shippingFee: settings.shippingFee, freeShippingThreshold: settings.freeShippingThreshold, returnDays: settings.returnDays, warrantyPolicyConfigured: Boolean(settings.warrantyPolicy.trim()) });
   return { ok: true, message: "Đã lưu cài đặt cửa hàng." };
 }
