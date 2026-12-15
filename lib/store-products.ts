@@ -170,6 +170,7 @@ export type StoreProductPage = {
   page: number;
   pageSize: number;
   totalPages: number;
+  unavailable?: boolean;
 };
 
 async function readStoreProductsPage(
@@ -245,6 +246,14 @@ async function readStoreProductsPage(
     return { products: mapStoreProductRows(rows, variantRows), total, page, pageSize, totalPages };
   } catch (error) {
     console.error("Store product page query error:", error);
+    // Sample products are for local development only. Returning them in
+    // production hides database connection/configuration failures as if the
+    // live catalog contained these sample rows.
+    if (process.env.NODE_ENV === "production") {
+      const page = Math.max(1, Math.trunc(requestedPage) || 1);
+      return { products: [], total: 0, page, pageSize, totalPages: 1, unavailable: true };
+    }
+
     const fallbackProducts = filterStoreProducts(sampleProducts, filters);
     const total = fallbackProducts.length;
     const totalPages = Math.max(1, Math.ceil(total / pageSize));

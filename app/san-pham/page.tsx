@@ -79,6 +79,11 @@ export default async function ProductsPage({ searchParams }: { searchParams: Sea
                 <ProductCard key={p.id} product={p} priority={i < 3} />
               ))}
             </div>
+          ) : productPage.unavailable ? (
+            <div role="status" className="flex flex-col items-center gap-2 border border-dashed border-border py-20 text-center">
+              <p className="font-serif text-2xl">Chưa tải được danh sách sản phẩm</p>
+              <p className="text-sm text-muted-foreground">Vui lòng thử lại sau. Nếu lỗi tiếp tục xảy ra, hãy liên hệ cửa hàng.</p>
+            </div>
           ) : (
             <div className="flex flex-col items-center gap-2 border border-dashed border-border py-20 text-center">
               <p className="font-serif text-2xl">Không tìm thấy sản phẩm</p>
