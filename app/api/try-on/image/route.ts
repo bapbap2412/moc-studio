@@ -37,7 +37,7 @@ export async function GET(request: Request) {
     status: 200,
     headers: {
       "Content-Type": asset.contentType,
-      "Cache-Control": "public, max-age=3600",
+      "Cache-Control": "private, no-store",
       "X-Content-Type-Options": "nosniff",
     },
   });

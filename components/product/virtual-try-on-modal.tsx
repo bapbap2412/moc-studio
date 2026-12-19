@@ -468,6 +468,14 @@ export function VirtualTryOnModal({
     }
   }
 
+  function handleColorChange(colorId: number) {
+    if (colorId === selectedColorId) return;
+    pollAbortRef.current?.abort();
+    setResultDataUrl(null);
+    setGenerateError("");
+    onColorChange(colorId);
+  }
+
   // Close on Escape and lock body scroll while modal is open
   useEffect(() => {
     if (!open) return;
@@ -813,7 +821,7 @@ export function VirtualTryOnModal({
                     type="button"
                     aria-label={`Chọn màu ${c.name}`}
                     aria-pressed={c.id === selectedColorId}
-                    onClick={() => onColorChange(c.id)}
+                    onClick={() => handleColorChange(c.id)}
                     className={cn(
                       "size-8 rounded-full border border-foreground/20 ring-offset-2 ring-offset-background transition",
                       c.id === selectedColorId && "ring-2 ring-foreground",

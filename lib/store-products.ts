@@ -21,7 +21,7 @@ const PRODUCT_SELECT = `SELECT p.id, p.category_id, p.product_type, p.name, p.sl
   p.is_featured, p.is_new,
   (SELECT AVG(r.rating) FROM reviews r WHERE r.product_id = p.id AND r.is_visible = 1) AS review_rating,
   (SELECT COUNT(*) FROM reviews r WHERE r.product_id = p.id AND r.is_visible = 1) AS review_count,
-  (SELECT pi.url FROM product_images pi WHERE pi.product_id = p.id ORDER BY pi.sort_order, pi.id LIMIT 1) AS image_url
+  (SELECT pi.url FROM product_images pi WHERE pi.product_id = p.id AND pi.color_id IS NULL ORDER BY pi.sort_order, pi.id LIMIT 1) AS image_url
  FROM products p`;
 
 const VARIANT_SELECT = `SELECT pv.id, pv.product_id, pv.color_id, pv.size_id, pv.sku, pv.stock_quantity,
@@ -30,9 +30,14 @@ const VARIANT_SELECT = `SELECT pv.id, pv.product_id, pv.color_id, pv.size_id, pv
  JOIN colors c ON c.id = pv.color_id
  JOIN sizes s ON s.id = pv.size_id`;
 
-function mapStoreProductRows(rows: ProductRow[], variantRows: RowDataPacket[]): Product[] {
+function mapStoreProductRows(
+  rows: ProductRow[],
+  variantRows: RowDataPacket[],
+  colorImageRows: RowDataPacket[] = [],
+): Product[] {
   const variantsByProduct = new Map<string, Product["variants"]>();
   const variantsRowsByProduct = new Map<string, RowDataPacket[]>();
+  const colorImageUrlsByProduct = new Map<string, Record<number, string>>();
   for (const row of variantRows) {
     const productId = String(row.product_id);
     const variants = variantsByProduct.get(productId) ?? [];
@@ -47,6 +52,13 @@ function mapStoreProductRows(rows: ProductRow[], variantRows: RowDataPacket[]): 
     const productRows = variantsRowsByProduct.get(productId) ?? [];
     productRows.push(row);
     variantsRowsByProduct.set(productId, productRows);
+  }
+  for (const row of colorImageRows) {
+    const productId = String(row.product_id);
+    const colorImageUrls = colorImageUrlsByProduct.get(productId) ?? {};
+    const colorId = Number(row.color_id);
+    if (!colorImageUrls[colorId]) colorImageUrls[colorId] = String(row.url);
+    colorImageUrlsByProduct.set(productId, colorImageUrls);
   }
 
   return rows.map((row) => {
@@ -71,6 +83,7 @@ function mapStoreProductRows(rows: ProductRow[], variantRows: RowDataPacket[]): 
       isFeatured: Boolean(Number(row.is_featured)),
       isNew: Boolean(Number(row.is_new)),
       imageUrl: row.image_url ?? "/placeholder.svg",
+      colorImageUrls: colorImageUrlsByProduct.get(productId) ?? {},
       colorIds: [...new Set(variants.map((variant) => variant.colorId))],
       sizeIds: [...new Set(variants.map((variant) => variant.sizeId))],
       variants,
@@ -318,11 +331,19 @@ async function readStoreProductBySlug(slug: string) {
       [slug],
     );
     if (!rows.length) return undefined;
-    const [variantRows] = await pool.execute<RowDataPacket[]>(
-      `${VARIANT_SELECT} WHERE pv.product_id = ? ORDER BY pv.id`,
-      [rows[0].id],
-    );
-    return mapStoreProductRows(rows, variantRows)[0];
+    const [[variantRows], [colorImageRows]] = await Promise.all([
+      pool.execute<RowDataPacket[]>(
+        `${VARIANT_SELECT} WHERE pv.product_id = ? ORDER BY pv.id`,
+        [rows[0].id],
+      ),
+      pool.execute<RowDataPacket[]>(
+        `SELECT product_id, color_id, url FROM product_images
+         WHERE product_id = ? AND color_id IS NOT NULL
+         ORDER BY sort_order, id`,
+        [rows[0].id],
+      ),
+    ]);
+    return mapStoreProductRows(rows, variantRows, colorImageRows)[0];
   } catch (error) {
     console.error("Store product detail query error:", error);
     return sampleProducts.find((product) => product.slug === slug);

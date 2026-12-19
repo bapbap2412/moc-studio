@@ -386,6 +386,9 @@ function ProductForm({
   onCancel: () => void;
 }) {
   const [imageUrl, setImageUrl] = useState(product?.image_url ?? "");
+  const [colorImageUrls, setColorImageUrls] = useState<Record<number, string>>(() =>
+    Object.fromEntries((product?.color_images ?? []).map((image) => [image.color_id, image.url])),
+  );
   const [uploadingImage, setUploadingImage] = useState(false);
   const [selectedColorIds, setSelectedColorIds] = useState<number[]>(() =>
     [...new Set(product?.variants.map((variant) => variant.color_id) ?? [])],
@@ -427,7 +430,7 @@ function ProductForm({
       Boolean(row && [row.heightMin, row.heightMax, row.weightMin, row.weightMax, row.bustMin, row.bustMax, row.waistMin, row.waistMax, row.hipMin, row.hipMax].some((value) => value !== null && value !== undefined)),
     );
 
-  async function handleImageUpload(event: React.ChangeEvent<HTMLInputElement>) {
+  async function handleImageUpload(event: React.ChangeEvent<HTMLInputElement>, colorId?: number) {
     const file = event.target.files?.[0];
     event.target.value = "";
     if (!file) return;
@@ -445,7 +448,12 @@ function ProductForm({
         toast.error(result.error ?? "Không thể tải ảnh lên.");
         return;
       }
-      setImageUrl(result.url);
+      const uploadedUrl = result.url;
+      if (colorId === undefined) {
+        setImageUrl(uploadedUrl);
+      } else {
+        setColorImageUrls((current) => ({ ...current, [colorId]: uploadedUrl }));
+      }
       toast.success("Đã tải ảnh lên.");
     } catch {
       toast.error("Không thể tải ảnh lên. Vui lòng thử lại.");
@@ -457,6 +465,14 @@ function ProductForm({
   return (
     <form onSubmit={onSubmit} className="grid gap-4 sm:grid-cols-2">
       <input type="hidden" name="size_guide_payload" value={JSON.stringify(sizeGuidePayload)} />
+      <input
+        type="hidden"
+        name="color_images_payload"
+        value={JSON.stringify(selectedColorIds.map((colorId) => ({
+          colorId,
+          url: colorImageUrls[colorId] ?? "",
+        })))}
+      />
       <section className="sm:col-span-2 rounded-lg border border-[#e8e5dc] bg-[#faf9f6] p-4">
         <h3 className="text-sm font-medium">Tồn kho</h3>
         <input type="hidden" name="variants_payload" value={JSON.stringify(selectedVariants)} />
@@ -880,7 +896,7 @@ function ProductForm({
             <input
               type="file"
               accept="image/jpeg,image/png,image/webp"
-              onChange={handleImageUpload}
+              onChange={(event) => handleImageUpload(event)}
               disabled={uploadingImage || pending}
               className="sr-only"
             />
@@ -892,6 +908,52 @@ function ProductForm({
           </div>
         </div>
       </Field>
+
+      {selectedColorIds.map((colorId) => {
+        const color = colors.find((item) => item.id === colorId);
+        if (!color) return null;
+        const imageUrlForColor = colorImageUrls[colorId] ?? "";
+        const inputId = `p-color-image-${colorId}`;
+        return (
+          <Field
+            key={colorId}
+            label={`Ảnh màu ${color.name}`}
+            htmlFor={inputId}
+            hint="Ảnh này được dùng khi khách chọn màu tương ứng để mặc thử. Để trống sẽ dùng ảnh đại diện."
+            className="sm:col-span-2"
+          >
+            <div className="flex flex-col gap-3 sm:flex-row">
+              <input
+                id={inputId}
+                value={imageUrlForColor}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  setColorImageUrls((current) => ({ ...current, [colorId]: value }));
+                }}
+                maxLength={1000}
+                className={inputClass}
+                placeholder={`/images/products/ten-san-pham-${color.name.toLowerCase()}.jpg hoặc https://...`}
+              />
+              <label className={`inline-flex h-10 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg border border-[#e8e5dc] px-3 text-sm transition hover:bg-[#f5f4ef] ${uploadingImage ? "pointer-events-none opacity-60" : ""}`}>
+                <ImagePlus size={16} />
+                {uploadingImage ? "Đang tải..." : "Chọn ảnh"}
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  onChange={(event) => handleImageUpload(event, colorId)}
+                  disabled={uploadingImage || pending}
+                  className="sr-only"
+                />
+              </label>
+              <div className="h-16 w-16 shrink-0 overflow-hidden rounded-md bg-[#f5f4ef]">
+                {/^(https?:\/\/|\/)/.test(imageUrlForColor) && (
+                  <img src={imageUrlForColor} alt={`Ảnh màu ${color.name}`} className="h-full w-full object-cover" />
+                )}
+              </div>
+            </div>
+          </Field>
+        );
+      })}
 
       <Field label="Mô tả" htmlFor="p-desc" className="sm:col-span-2">
         <textarea

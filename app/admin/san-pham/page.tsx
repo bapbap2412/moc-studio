@@ -24,7 +24,7 @@ async function getProducts(search: string, requestedPage: number): Promise<{ pro
         p.id, p.name, p.slug, p.category_id, p.product_type, p.description, p.size_guide, p.base_price, p.sale_price,
         p.gender, p.status, p.is_featured, p.is_new,
         c.name AS category_name,
-        (SELECT pi.url FROM product_images pi WHERE pi.product_id = p.id ORDER BY pi.sort_order, pi.id LIMIT 1) AS image_url,
+        (SELECT pi.url FROM product_images pi WHERE pi.product_id = p.id AND pi.color_id IS NULL ORDER BY pi.sort_order, pi.id LIMIT 1) AS image_url,
         (SELECT COALESCE(SUM(pv.stock_quantity), 0) FROM product_variants pv WHERE pv.product_id = p.id) AS total_stock
       FROM products p
       LEFT JOIN categories c ON p.category_id = c.id
@@ -35,17 +35,29 @@ async function getProducts(search: string, requestedPage: number): Promise<{ pro
     );
     const ids = rows.map((row) => String(row.id));
     let variantRows: RowDataPacket[] = [];
+    let colorImageRows: RowDataPacket[] = [];
     if (ids.length) {
-      [variantRows] = await pool.query<RowDataPacket[]>(
-        `SELECT pv.id, pv.product_id, pv.color_id, c.name AS color_name,
-          pv.size_id, s.name AS size_name, pv.stock_quantity
-         FROM product_variants pv
-         JOIN colors c ON c.id = pv.color_id
-         JOIN sizes s ON s.id = pv.size_id
-         WHERE pv.product_id IN (?)
-         ORDER BY pv.id`,
-        [ids],
-      );
+      const [[nextVariantRows], [nextColorImageRows]] = await Promise.all([
+        pool.query<RowDataPacket[]>(
+          `SELECT pv.id, pv.product_id, pv.color_id, c.name AS color_name,
+            pv.size_id, s.name AS size_name, pv.stock_quantity
+           FROM product_variants pv
+           JOIN colors c ON c.id = pv.color_id
+           JOIN sizes s ON s.id = pv.size_id
+           WHERE pv.product_id IN (?)
+           ORDER BY pv.id`,
+          [ids],
+        ),
+        pool.query<RowDataPacket[]>(
+          `SELECT product_id, color_id, url
+           FROM product_images
+           WHERE product_id IN (?) AND color_id IS NOT NULL
+           ORDER BY product_id, color_id, sort_order, id`,
+          [ids],
+        ),
+      ]);
+      variantRows = nextVariantRows;
+      colorImageRows = nextColorImageRows;
     }
     const variantsByProduct = new Map<string, AdminProductVariant[]>();
     for (const row of variantRows) {
@@ -60,6 +72,14 @@ async function getProducts(search: string, requestedPage: number): Promise<{ pro
         stock_quantity: Number(row.stock_quantity),
       });
       variantsByProduct.set(productId, variants);
+    }
+    const colorImagesByProduct = new Map<string, Map<number, string>>();
+    for (const row of colorImageRows) {
+      const productId = String(row.product_id);
+      const colorImages = colorImagesByProduct.get(productId) ?? new Map<number, string>();
+      const colorId = Number(row.color_id);
+      if (!colorImages.has(colorId)) colorImages.set(colorId, String(row.url));
+      colorImagesByProduct.set(productId, colorImages);
     }
     const products = rows.map((r) => ({
       id: String(r.id),
@@ -77,6 +97,8 @@ async function getProducts(search: string, requestedPage: number): Promise<{ pro
       is_featured: Boolean(Number(r.is_featured)),
       is_new: Boolean(Number(r.is_new)),
       image_url: r.image_url ?? null,
+      color_images: Array.from(colorImagesByProduct.get(String(r.id))?.entries() ?? [])
+        .map(([color_id, url]) => ({ color_id, url })),
       total_stock: Number(r.total_stock),
       variants: variantsByProduct.get(String(r.id)) ?? [],
     }));

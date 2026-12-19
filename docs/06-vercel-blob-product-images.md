@@ -8,12 +8,14 @@ Endpoint quản trị `POST /api/admin/products/upload-image` lưu ảnh lên Ve
 2. Kết nối Blob Store với project MỘC Studio và áp dụng biến môi trường do Vercel cung cấp cho Production và Preview.
 3. Redeploy project sau khi kết nối store.
 
-Để chạy upload từ máy local, thêm `BLOB_READ_WRITE_TOKEN` của store vào `.env.local`. Không commit token hoặc gửi token qua chat. Khi phát triển bằng Vercel CLI với project đã liên kết, có thể lấy biến môi trường bằng `vercel env pull .env.local`.
+Khi chạy `pnpm dev`, ảnh tải lên được lưu trong `public/uploads/products/` và không cần Vercel Blob. Thư mục này bị Git bỏ qua nên ảnh chỉ nằm trên máy hiện tại. Trên production, endpoint dùng Vercel Blob và yêu cầu `BLOB_READ_WRITE_TOKEN`; không commit token hoặc gửi token qua chat.
 
-`pnpm run check:production` yêu cầu biến này có trong môi trường production. Endpoint upload trả HTTP 503 kèm hướng dẫn nếu token chưa được cấu hình. Workspace này không thể đọc Environment Variables trong project Vercel; hãy chạy preflight trong môi trường đã pull đúng biến để xác nhận cấu hình.
+`pnpm run check:production` yêu cầu biến này có trong môi trường production. Endpoint upload trả HTTP 503 kèm hướng dẫn nếu token chưa được cấu hình.
 
 ## Giới hạn và kiểm tra
 
-API chỉ nhận JPEG, PNG và WebP; nội dung tệp được kiểm tra chữ ký trước khi tải lên. Giới hạn là 4 MB để phần multipart vẫn nằm dưới giới hạn request 4,5 MB của Vercel Functions. Ảnh đã tải lên có URL Blob công khai và được lưu trong trường URL ảnh sản phẩm.
+API chỉ nhận JPEG, PNG và WebP; nội dung tệp được kiểm tra chữ ký trước khi lưu. Giới hạn là 4 MB để phần multipart vẫn nằm dưới giới hạn request 4,5 MB của Vercel Functions. Ảnh local được phục vụ từ đường dẫn `/uploads/products/...`; ảnh production có URL Blob công khai và được lưu trong trường URL ảnh sản phẩm.
 
-Nếu API trả về lỗi chưa lưu được ảnh, kiểm tra Blob Store đã liên kết đúng project và token có quyền ghi, sau đó redeploy.
+Trong trang quản trị sản phẩm, ảnh đại diện dùng cho trang bán hàng; có thể tải thêm ảnh thật riêng cho từng màu. Chức năng mặc thử gửi ảnh ứng với màu khách chọn cho dịch vụ AI. Nếu màu chưa có ảnh riêng, ảnh đại diện sẽ được dùng làm dự phòng.
+
+Nếu upload production thất bại, kiểm tra Blob Store đã liên kết đúng project và token có quyền ghi, sau đó redeploy.

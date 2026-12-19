@@ -44,6 +44,41 @@ type VariantInput = {
   stockQuantity: number;
 };
 
+type ColorImageInput = {
+  colorId: number;
+  url: string;
+};
+
+function parseColorImages(formData: FormData): ColorImageInput[] | { error: string } {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(readText(formData, "color_images_payload"));
+  } catch {
+    return { error: "Danh sách ảnh theo màu không hợp lệ." };
+  }
+  if (!Array.isArray(raw) || raw.length > 100) {
+    return { error: "Danh sách ảnh theo màu không hợp lệ." };
+  }
+
+  const images: ColorImageInput[] = [];
+  const seen = new Set<number>();
+  for (const item of raw) {
+    if (!item || typeof item !== "object") return { error: "Thông tin ảnh theo màu không hợp lệ." };
+    const value = item as Record<string, unknown>;
+    const colorId = Number(value.colorId);
+    const url = typeof value.url === "string" ? value.url.trim() : "";
+    if (!Number.isSafeInteger(colorId) || colorId <= 0 || seen.has(colorId)) {
+      return { error: "Màu sắc của ảnh bị trùng hoặc không hợp lệ." };
+    }
+    if (url.length > 1000 || (url && !/^(https?:\/\/|\/)/.test(url))) {
+      return { error: "Đường dẫn ảnh theo màu phải bắt đầu bằng http(s):// hoặc /." };
+    }
+    seen.add(colorId);
+    images.push({ colorId, url });
+  }
+  return images;
+}
+
 function parseVariants(formData: FormData): VariantInput[] | { error: string } {
   let raw: unknown;
   try {
@@ -315,23 +350,61 @@ async function savePrimaryImage(
   imageUrl: string | null,
 ) {
   const [rows] = await conn.execute<RowDataPacket[]>(
-    "SELECT id FROM product_images WHERE product_id = ? ORDER BY sort_order, id LIMIT 1",
+    "SELECT id FROM product_images WHERE product_id = ? AND color_id IS NULL ORDER BY sort_order, id LIMIT 1",
     [productId],
   );
   const existingId = rows[0]?.id as number | undefined;
 
   if (imageUrl && existingId) {
     await conn.execute(
-      "UPDATE product_images SET url = ?, alt_text = ? WHERE id = ?",
+      "UPDATE product_images SET url = ?, alt_text = ? WHERE id = ? AND color_id IS NULL",
       [imageUrl, name, existingId],
     );
   } else if (imageUrl) {
     await conn.execute(
-      "INSERT INTO product_images (product_id, url, alt_text, sort_order) VALUES (?, ?, ?, 0)",
+      "INSERT INTO product_images (product_id, color_id, url, alt_text, sort_order) VALUES (?, NULL, ?, ?, 0)",
       [productId, imageUrl, name],
     );
   } else if (existingId) {
     await conn.execute("DELETE FROM product_images WHERE id = ?", [existingId]);
+  }
+}
+
+async function saveColorImages(
+  conn: PoolConnection,
+  productId: string,
+  productName: string,
+  images: ColorImageInput[],
+) {
+  for (const image of images) {
+    if (!image.url) {
+      await conn.execute(
+        "DELETE FROM product_images WHERE product_id = ? AND color_id = ?",
+        [productId, image.colorId],
+      );
+      continue;
+    }
+
+    const [rows] = await conn.execute<RowDataPacket[]>(
+      `SELECT id FROM product_images
+       WHERE product_id = ? AND color_id = ?
+       ORDER BY sort_order, id
+       FOR UPDATE`,
+      [productId, image.colorId],
+    );
+    const existingId = rows[0]?.id;
+    if (existingId !== undefined) {
+      await conn.execute(
+        "UPDATE product_images SET url = ?, alt_text = ?, sort_order = 0 WHERE id = ?",
+        [image.url, productName, existingId],
+      );
+    } else {
+      await conn.execute(
+        `INSERT INTO product_images (product_id, color_id, url, alt_text, sort_order)
+         VALUES (?, ?, ?, ?, 0)`,
+        [productId, image.colorId, image.url, productName],
+      );
+    }
   }
 }
 
@@ -362,6 +435,12 @@ export async function createProduct(formData: FormData): Promise<ActionResult> {
   if ("error" in parsed) return { ok: false, message: parsed.error };
   const variants = parseVariants(formData);
   if ("error" in variants) return { ok: false, message: variants.error };
+  const colorImages = parseColorImages(formData);
+  if ("error" in colorImages) return { ok: false, message: colorImages.error };
+  const variantColorIds = new Set(variants.map((variant) => variant.colorId));
+  if (colorImages.some((image) => !variantColorIds.has(image.colorId))) {
+    return { ok: false, message: "Ảnh chỉ được gắn với màu đã chọn cho sản phẩm." };
+  }
   const p = parsed.data;
   if (p.sizeGuide.some((row) => !variants.some((variant) => variant.sizeId === row.sizeId))) {
     return { ok: false, message: "Bảng tư vấn chỉ được khai báo cho các size đã chọn." };
@@ -385,6 +464,7 @@ export async function createProduct(formData: FormData): Promise<ActionResult> {
       return { ok: false, message: variantSave.error };
     }
     await savePrimaryImage(conn, id, p.name, p.imageUrl);
+    await saveColorImages(conn, id, p.name, colorImages);
 
     await conn.commit();
     revalidateProductPages();
@@ -408,6 +488,12 @@ export async function updateProduct(
   if ("error" in parsed) return { ok: false, message: parsed.error };
   const variants = parseVariants(formData);
   if ("error" in variants) return { ok: false, message: variants.error };
+  const colorImages = parseColorImages(formData);
+  if ("error" in colorImages) return { ok: false, message: colorImages.error };
+  const variantColorIds = new Set(variants.map((variant) => variant.colorId));
+  if (colorImages.some((image) => !variantColorIds.has(image.colorId))) {
+    return { ok: false, message: "Ảnh chỉ được gắn với màu đã chọn cho sản phẩm." };
+  }
   const p = parsed.data;
   if (p.sizeGuide.some((row) => !variants.some((variant) => variant.sizeId === row.sizeId))) {
     return { ok: false, message: "Bảng tư vấn chỉ được khai báo cho các size đã chọn." };
@@ -443,6 +529,7 @@ export async function updateProduct(
       return { ok: false, message: variantSave.error };
     }
     await savePrimaryImage(conn, id, p.name, p.imageUrl);
+    await saveColorImages(conn, id, p.name, colorImages);
 
     await conn.commit();
     revalidateProductPages();

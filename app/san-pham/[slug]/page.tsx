@@ -1,9 +1,8 @@
 import type { Metadata } from 'next'
-import Image from 'next/image'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { ProductCard } from '@/components/product-card'
-import { ProductPurchase } from '@/components/product/product-purchase'
+import { ProductDetails } from '@/components/product/product-details'
 import { ReviewsList } from '@/components/product/reviews-list'
 import { products as sampleProducts } from '@/lib/data'
 import { getRelatedStoreProducts, getStoreCategoryById, getStoreProductBySlug } from '@/lib/store-products'
@@ -61,23 +60,13 @@ export default async function ProductPage({ params }: { params: Params }) {
         </ol>
       </nav>
 
-      <div className="mt-6 grid gap-10 lg:grid-cols-[1.2fr_1fr] lg:gap-16">
-        <div className="grid grid-cols-2 gap-3">
-          <div className="relative col-span-2 aspect-[3/4] overflow-hidden bg-muted">
-            <Image src={product.imageUrl} alt={product.name} fill unoptimized={/^https?:\/\//i.test(product.imageUrl)} priority sizes="(min-width: 1024px) 55vw, 100vw" className="object-cover" />
-          </div>
-          <div className="relative aspect-square overflow-hidden bg-muted">
-            <Image src={product.imageUrl} alt="" fill unoptimized={/^https?:\/\//i.test(product.imageUrl)} sizes="(min-width: 1024px) 27vw, 50vw" className="scale-150 object-cover object-top" />
-          </div>
-          <div className="relative aspect-square overflow-hidden bg-muted">
-            <Image src={category?.imageUrl ?? product.imageUrl} alt="" fill unoptimized={/^https?:\/\//i.test(category?.imageUrl ?? product.imageUrl)} sizes="(min-width: 1024px) 27vw, 50vw" className="object-cover" />
-          </div>
-        </div>
-
-        <div className="lg:sticky lg:top-32 lg:self-start">
-          <ProductPurchase product={product} shippingFee={settings.shippingFee} freeShippingThreshold={settings.freeShippingThreshold} returnDays={settings.returnDays} />
-        </div>
-      </div>
+      <ProductDetails
+        product={product}
+        categoryImageUrl={category?.imageUrl}
+        shippingFee={settings.shippingFee}
+        freeShippingThreshold={settings.freeShippingThreshold}
+        returnDays={settings.returnDays}
+      />
 
       <ReviewsList productId={product.id} slug={product.slug} />
 

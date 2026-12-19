@@ -41,6 +41,7 @@ export type Product = {
   isFeatured: boolean
   isNew: boolean
   imageUrl: string
+  colorImageUrls: Record<number, string>
   colorIds: number[]
   sizeIds: number[]
   colorOptions: Color[]
@@ -77,7 +78,7 @@ export const sizes: Size[] = [
   { id: 6, name: 'Free size', sortOrder: 6 },
 ]
 
-type ProductSeed = Omit<Product, 'variants' | 'colorOptions' | 'sizeOptions' | 'sizeGuide'>
+type ProductSeed = Omit<Product, 'variants' | 'colorOptions' | 'sizeOptions' | 'sizeGuide' | 'colorImageUrls'>
 
 const seeds: ProductSeed[] = [
   {
@@ -140,6 +141,7 @@ const seeds: ProductSeed[] = [
 
 export const products: Product[] = seeds.map((seed) => ({
   ...seed,
+  colorImageUrls: {},
   sizeGuide: [],
   colorOptions: colors.filter((color) => seed.colorIds.includes(color.id)),
   sizeOptions: sizes.filter((size) => seed.sizeIds.includes(size.id)),

@@ -13,10 +13,23 @@ import { SizeAssistant } from '@/components/product/size-assistant'
 import { VirtualTryOnModal } from '@/components/product/virtual-try-on-modal'
 import { isVirtualTryOnSupported } from '@/lib/virtual-try-on'
 
-export function ProductPurchase({ product, shippingFee, freeShippingThreshold, returnDays }: { product: Product; shippingFee: number; freeShippingThreshold: number; returnDays: number }) {
+export function ProductPurchase({
+  product,
+  shippingFee,
+  freeShippingThreshold,
+  returnDays,
+  colorId,
+  onColorChange,
+}: {
+  product: Product;
+  shippingFee: number;
+  freeShippingThreshold: number;
+  returnDays: number;
+  colorId: number | null;
+  onColorChange: (colorId: number) => void;
+}) {
   const { addItem } = useCart()
   const pathname = usePathname()
-  const [colorId, setColorId] = useState<number | null>(product.colorIds[0] ?? null)
   const [sizeId, setSizeId] = useState<number | null>(product.sizeIds.length === 1 ? product.sizeIds[0] : null)
   const [quantity, setQuantity] = useState(1)
   const [added, setAdded] = useState(false)
@@ -82,7 +95,7 @@ export function ProductPurchase({ product, shippingFee, freeShippingThreshold, r
       variantId: variant.id,
       productSlug: product.slug,
       name: product.name,
-      imageUrl: product.imageUrl,
+      imageUrl: (colorId && product.colorImageUrls[colorId]) || product.imageUrl,
       colorName: color?.name ?? '',
       sizeName: product.sizeOptions.find((item) => item.id === variant.sizeId)?.name ?? '',
       unitPrice: effectivePrice(product),
@@ -126,7 +139,7 @@ export function ProductPurchase({ product, shippingFee, freeShippingThreshold, r
                 aria-pressed={id === colorId}
                 aria-label={c.name}
                 onClick={() => {
-                  setColorId(id)
+                  onColorChange(id)
                   setQuantity(1)
                 }}
                 className={cn(
@@ -252,7 +265,7 @@ export function ProductPurchase({ product, shippingFee, freeShippingThreshold, r
           selectedColorId={colorId}
           selectedSizeId={sizeId}
           onColorChange={(nextColorId) => {
-            setColorId(nextColorId)
+            onColorChange(nextColorId)
             setQuantity(1)
             setError('')
           }}

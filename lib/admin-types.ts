@@ -11,6 +11,11 @@ export type AdminProductVariant = {
   stock_quantity: number;
 };
 
+export type AdminProductColorImage = {
+  color_id: number;
+  url: string;
+};
+
 export type AdminProduct = {
   id: string;
   name: string;
@@ -27,6 +32,7 @@ export type AdminProduct = {
   is_featured: boolean;
   is_new: boolean;
   image_url: string | null;
+  color_images: AdminProductColorImage[];
   total_stock: number;
   variants: AdminProductVariant[];
 };

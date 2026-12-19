@@ -19,6 +19,7 @@ node_modules
 !.env.example
 
 .test-build/
+/public/uploads/products/
 
 # Local database dump may contain customer data and password hashes.
 /moc_studio.sql

@@ -1,4 +1,6 @@
 import { randomUUID } from "node:crypto";
+import { mkdir, writeFile } from "node:fs/promises";
+import path from "node:path";
 import { put } from "@vercel/blob";
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/session";
@@ -20,7 +22,9 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Bạn cần đăng nhập bằng tài khoản quản trị." }, { status: 403 });
   }
 
-  if (!process.env.BLOB_READ_WRITE_TOKEN?.trim()) {
+  const useLocalStorage = process.env.NODE_ENV === "development";
+  const blobToken = process.env.BLOB_READ_WRITE_TOKEN?.trim();
+  if (!useLocalStorage && !blobToken) {
     return NextResponse.json(
       { error: "Vercel Blob chưa được cấu hình. Hãy đặt BLOB_READ_WRITE_TOKEN rồi thử lại." },
       { status: 503 },
@@ -49,6 +53,22 @@ export async function POST(request: Request) {
   const buffer = Buffer.from(await file.arrayBuffer());
   if (!format.signature(buffer)) {
     return NextResponse.json({ error: "Nội dung tệp không khớp với định dạng ảnh đã chọn." }, { status: 415 });
+  }
+
+  if (useLocalStorage) {
+    const fileName = `${randomUUID()}.${format.extension}`;
+    const uploadDirectory = path.join(process.cwd(), "public", "uploads", "products");
+    try {
+      await mkdir(uploadDirectory, { recursive: true });
+      await writeFile(path.join(uploadDirectory, fileName), buffer, { flag: "wx" });
+      return NextResponse.json({ url: `/uploads/products/${fileName}` });
+    } catch (error) {
+      console.error("Local product image upload failed:", error instanceof Error ? error.name : "Unknown error");
+      return NextResponse.json(
+        { error: "Không thể lưu ảnh vào thư mục public/uploads/products." },
+        { status: 500 },
+      );
+    }
   }
 
   try {
