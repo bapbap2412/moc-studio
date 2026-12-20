@@ -121,6 +121,15 @@ export function CheckoutForm({ paymentDetails, savedAddresses, shippingFee, free
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
     if (submitting) return
+    const invalidField = e.currentTarget.querySelector<HTMLElement>(':invalid')
+    if (invalidField) {
+      const validity = (invalidField as HTMLInputElement).validity
+      setSubmitError(validity.valueMissing
+        ? 'Bạn còn thiếu thông tin bắt buộc. Vui lòng kiểm tra và điền đầy đủ thông tin giao hàng.'
+        : 'Thông tin chưa hợp lệ. Vui lòng kiểm tra lại số điện thoại và các mục đã nhập.')
+      invalidField.focus()
+      return
+    }
     setSubmitting(true)
     setSubmitError('')
 
@@ -247,7 +256,7 @@ export function CheckoutForm({ paymentDetails, savedAddresses, shippingFee, free
   }
 
   return (
-    <form onSubmit={handleSubmit} className="mt-7 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_390px] xl:gap-8">
+    <form noValidate onSubmit={handleSubmit} className="mt-7 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_390px] xl:gap-8">
       <div className="flex min-w-0 flex-col gap-6">
         <fieldset className="grid gap-4 rounded-2xl border border-border bg-card p-5 shadow-[0_10px_36px_-30px_rgba(45,39,28,.35)] sm:grid-cols-2 sm:p-7">
           <legend className="px-1 font-serif text-2xl text-foreground">Thông tin giao hàng</legend>
