@@ -26,7 +26,23 @@ Run each migration once with a database owner account. Use the least-privileged 
 3. Run `010a_tidb_enable_check_constraints.sql`. Confirm the returned value is `1`. This setting persists at cluster level and requires permission to change global variables.
 4. Run `010_enforce_integrity.sql`, then `011_add_user_active_status.sql`.
 5. Skip `012_mysql57_integrity_triggers.sql`; it creates triggers, which TiDB does not support.
-6. Run `013_add_review_visibility.sql` through `025_add_store_warranty_policy.sql` in order. Migration 013 uses a CHECK constraint instead of triggers; migration 023 creates shared rate-limit buckets; migration 024 creates the payment email outbox; migration 025 adds the editable warranty policy.
+6. Run `013_add_review_visibility.sql` through `027_coupon_product_scopes.sql` in order. Migration 013 uses a CHECK constraint instead of triggers; migration 023 creates shared rate-limit buckets; migration 024 creates the payment email outbox; migration 025 adds the editable warranty policy; migration 026 adds private customer evidence for return requests; migration 027 adds product-scoped coupons and seeds the jacket offer `DONG5`.
+
+## Apply migration 026 to an existing database
+
+Do not rerun the earlier migrations on an existing store. Open `scripts/026_customer_order_request_attachments.sql` in TiDB Cloud SQL Editor (or your MySQL client), select the same database configured by `DB_NAME`, and execute the whole file once. Confirm the table was created with:
+
+```sql
+SHOW TABLES LIKE 'customer_order_request_attachments';
+```
+
+Then run `pnpm run check:database` from the project directory to verify the required table, indexes, and foreign keys.
+
+## Apply migration 027 to an existing database
+
+Do not rerun earlier migrations on an existing store. Open `scripts/027_coupon_product_scopes.sql` in TiDB Cloud SQL Editor, select the same database configured by `DB_NAME`, and execute the whole file. It adds any missing coupon columns and creates `DONG5` for 5% off jackets for 90 days. It uses TiDB's `ADD COLUMN IF NOT EXISTS` and does not create triggers. Run `pnpm run check:production` to verify the required coupon columns.
+
+For local MySQL databases that already ran the earlier 027 draft and fail with error 3995 when inserting `DONG5`, use `scripts/027_mysql_coupon_trigger_fix.sql` instead. That file is for MySQL only and updates the existing coupon triggers before inserting the offer.
 
 Do not import a MySQL dump that contains `CREATE PROCEDURE` or `CREATE TRIGGER`; use the migration files above. If a previous attempt partially applied migration 013 and `reviews.is_visible` already exists, do not rerun 013. Check for `chk_reviews_visibility`; if it is missing, add it once with:
 

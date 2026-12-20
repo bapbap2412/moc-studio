@@ -1,6 +1,7 @@
 'use client'
 
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
+import { ChevronRight, LayoutGrid } from 'lucide-react'
 import { PRODUCT_TYPES, type Category, type Color, type Size } from '@/lib/data'
 import { cn } from '@/lib/utils'
 
@@ -38,39 +39,48 @@ export function ShopFilters({ categories, colors, sizes }: { categories: Categor
   const hasFilters = activeCategory || activeType || activeSizes.length || activeColors.length || activePrice
 
   return (
-    <aside aria-label="Bộ lọc sản phẩm" className="flex flex-col gap-8 lg:w-56 lg:shrink-0">
-      <fieldset>
-        <legend className="text-xs font-medium tracking-widest uppercase">Danh mục</legend>
-        <ul className="mt-4 flex flex-wrap gap-2 lg:flex-col lg:gap-2.5">
+    <aside aria-label="Bộ lọc sản phẩm" className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:sticky lg:top-28 lg:block lg:space-y-7">
+      <fieldset className="rounded-2xl border border-border bg-card p-3.5 shadow-[0_8px_30px_-28px_rgba(45,39,28,.4)] sm:p-4 lg:p-5">
+        <legend className="px-1 text-[11px] font-semibold uppercase tracking-[.17em] text-muted-foreground">Danh mục</legend>
+        <ul className="mt-1 grid grid-cols-2 gap-1 sm:grid-cols-3 lg:grid-cols-1">
           <li>
             <button
               type="button"
               onClick={() => update('category', '')}
-              className={cn('text-sm hover:text-accent', !activeCategory ? 'font-medium underline underline-offset-4' : 'text-muted-foreground')}
+              aria-pressed={!activeCategory}
+              className={cn(
+                'group flex min-h-10 w-full items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-sm transition-all',
+                !activeCategory ? 'border-primary bg-primary font-medium text-primary-foreground shadow-sm' : 'border-transparent text-muted-foreground hover:border-border hover:bg-secondary/70 hover:text-foreground',
+              )}
             >
-              Tất cả
+              <span className="flex items-center gap-2"><LayoutGrid size={15} aria-hidden="true" />Tất cả</span>
+              <ChevronRight size={15} className={cn('shrink-0 transition-transform', !activeCategory ? 'opacity-90' : 'opacity-0 group-hover:opacity-60')} aria-hidden="true" />
             </button>
           </li>
-          {categories.map((c) => (
-            <li key={c.id}>
-              <button
-                type="button"
-                onClick={() => update('category', c.slug)}
-                aria-pressed={activeCategory === c.slug}
-                className={cn(
-                  'text-sm hover:text-accent',
-                  activeCategory === c.slug ? 'font-medium underline underline-offset-4' : 'text-muted-foreground',
-                )}
-              >
-                {c.name}
-              </button>
-            </li>
-          ))}
+          {categories.map((c) => {
+            const active = activeCategory === c.slug
+            return (
+              <li key={c.id}>
+                <button
+                  type="button"
+                  onClick={() => update('category', c.slug)}
+                  aria-pressed={active}
+                  className={cn(
+                    'group flex min-h-10 w-full items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-sm transition-all',
+                    active ? 'border-primary bg-primary font-medium text-primary-foreground shadow-sm' : 'border-transparent text-muted-foreground hover:border-border hover:bg-secondary/70 hover:text-foreground',
+                  )}
+                >
+                  <span className="min-w-0 truncate">{c.name}</span>
+                  <ChevronRight size={15} className={cn('shrink-0 transition-transform', active ? 'translate-x-0.5 opacity-90' : 'opacity-0 group-hover:opacity-60')} aria-hidden="true" />
+                </button>
+              </li>
+            )
+          })}
         </ul>
       </fieldset>
 
-      <fieldset>
-        <legend className="text-xs font-medium tracking-widest uppercase">Loại sản phẩm</legend>
+      <fieldset className="border-b border-border pb-5 lg:pb-6">
+        <legend className="text-xs font-medium tracking-[.16em] uppercase">Loại sản phẩm</legend>
         <div className="mt-4 flex flex-wrap gap-2">
           {Object.entries(PRODUCT_TYPES).map(([value, label]) => {
             const active = activeType === value
@@ -81,8 +91,8 @@ export function ShopFilters({ categories, colors, sizes }: { categories: Categor
                 aria-pressed={active}
                 onClick={() => update('type', active ? '' : value)}
                 className={cn(
-                  'h-9 border px-3 text-xs transition-colors',
-                  active ? 'border-foreground bg-foreground text-background' : 'border-border hover:border-foreground',
+                  'h-9 rounded-md border px-3 text-xs transition-colors',
+                  active ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card hover:border-primary',
                 )}
               >
                 {label}
@@ -92,8 +102,8 @@ export function ShopFilters({ categories, colors, sizes }: { categories: Categor
         </div>
       </fieldset>
 
-      <fieldset>
-        <legend className="text-xs font-medium tracking-widest uppercase">Kích cỡ</legend>
+      <fieldset className="border-b border-border pb-5 lg:pb-6">
+        <legend className="text-xs font-medium tracking-[.16em] uppercase">Kích cỡ</legend>
         <div className="mt-4 flex flex-wrap gap-2">
           {sizes.map((s) => {
             const active = activeSizes.includes(s.name)
@@ -104,8 +114,8 @@ export function ShopFilters({ categories, colors, sizes }: { categories: Categor
                 aria-pressed={active}
                 onClick={() => toggle('sizes', activeSizes, s.name)}
                 className={cn(
-                  'h-9 min-w-10 border px-3 text-xs transition-colors',
-                  active ? 'border-foreground bg-foreground text-background' : 'border-border hover:border-foreground',
+                  'h-9 min-w-10 rounded-md border px-3 text-xs transition-colors',
+                  active ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card hover:border-primary',
                 )}
               >
                 {s.name}
@@ -115,8 +125,8 @@ export function ShopFilters({ categories, colors, sizes }: { categories: Categor
         </div>
       </fieldset>
 
-      <fieldset>
-        <legend className="text-xs font-medium tracking-widest uppercase">Màu sắc</legend>
+      <fieldset className="border-b border-border pb-5 lg:pb-6">
+        <legend className="text-xs font-medium tracking-[.16em] uppercase">Màu sắc</legend>
         <div className="mt-4 flex flex-wrap gap-2.5">
           {colors.map((c) => {
             const active = activeColors.includes(c.name)
@@ -139,8 +149,8 @@ export function ShopFilters({ categories, colors, sizes }: { categories: Categor
         </div>
       </fieldset>
 
-      <fieldset>
-        <legend className="text-xs font-medium tracking-widest uppercase">Mức giá</legend>
+      <fieldset className="border-b border-border pb-5 lg:pb-6">
+        <legend className="text-xs font-medium tracking-[.16em] uppercase">Mức giá</legend>
         <div className="mt-4 flex flex-col gap-2.5">
           {priceOptions.map((opt) => (
             <label key={opt.value} className="flex cursor-pointer items-center gap-2.5 text-sm">
@@ -162,7 +172,7 @@ export function ShopFilters({ categories, colors, sizes }: { categories: Categor
         <button
           type="button"
           onClick={() => router.push(pathname, { scroll: false })}
-          className="self-start text-sm text-accent underline underline-offset-4"
+          className="self-start text-sm text-primary underline underline-offset-4 hover:opacity-80"
         >
           Xóa bộ lọc
         </button>

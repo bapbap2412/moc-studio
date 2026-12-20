@@ -12,7 +12,7 @@ async function getCoupons(search: string, requestedPage: number): Promise<{ coup
   const total = Number(counts[0]?.total ?? 0);
   const page = Math.min(Math.max(1, requestedPage), Math.max(1, Math.ceil(total / PAGE_SIZE)));
   const [rows] = await pool.query<RowDataPacket[]>(
-    `SELECT id, code, discount_type, value, min_order_amount, max_discount, usage_limit, used_count,
+    `SELECT id, code, discount_type, value, min_order_amount, max_discount, usage_limit, used_count, product_type,
       DATE_FORMAT(starts_at, '%Y-%m-%d %H:%i:%s') AS starts_at,
       DATE_FORMAT(ends_at, '%Y-%m-%d %H:%i:%s') AS ends_at,
       is_active
@@ -31,6 +31,7 @@ async function getCoupons(search: string, requestedPage: number): Promise<{ coup
     starts_at: row.starts_at ? String(row.starts_at) : null,
     ends_at: row.ends_at ? String(row.ends_at) : null,
     is_active: Number(row.is_active) === 1,
+    product_type: row.product_type ? String(row.product_type) : null,
   }));
   return { coupons, total, page };
 }

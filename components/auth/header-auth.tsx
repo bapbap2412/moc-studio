@@ -4,7 +4,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { LogIn, UserRound, LogOut } from "lucide-react";
+import { Heart, LogIn, UserRound, LogOut } from "lucide-react";
 
 type AuthUser = {
   id: string;
@@ -84,9 +84,9 @@ export function HeaderAuth() {
       <div className="flex items-center gap-3">
         <Link
           href="/dang-nhap"
-          className="inline-flex items-center gap-2 text-sm font-medium transition hover:opacity-70"
+          className="inline-flex h-10 items-center gap-2 rounded-xl px-3 text-sm font-medium transition hover:bg-secondary"
         >
-          <LogIn size={17} />
+          <LogIn size={17} className="text-primary" />
           Đăng nhập
         </Link>
 
@@ -99,27 +99,27 @@ export function HeaderAuth() {
     <div className="flex items-center gap-3">
       <Link
         href={user.role === "admin" ? "/admin" : "/tai-khoan"}
-        className="flex max-w-56 items-center gap-2 rounded-lg px-2 py-2 transition hover:bg-gray-100"
+        className="flex max-w-48 items-center gap-2 rounded-xl px-2.5 py-2 transition hover:bg-secondary"
         title={user.email}
       >
-        <UserRound size={19} className="shrink-0" />
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-secondary text-primary"><UserRound size={17} /></span>
 
         <span className="min-w-0">
-          <span className="block text-sm font-semibold">
+          <span className="block text-[13px] font-semibold leading-5">
             {user.role === "admin" ? "Quản trị viên" : "Tài khoản"}
           </span>
-          <span className="block truncate text-xs text-gray-500">
+          <span className="block truncate text-[11px] text-muted-foreground">
             {user.email}
           </span>
         </span>
       </Link>
-        {user.role === "customer" && <Link href="/wishlist" className="text-sm hover:underline">Yêu thích</Link>}
+        {user.role === "customer" && <Link href="/wishlist" className="inline-flex h-10 items-center gap-1.5 rounded-xl px-2.5 text-sm text-muted-foreground transition hover:bg-secondary hover:text-foreground" aria-label="Danh sách yêu thích"><Heart size={17} /> <span className="hidden xl:inline">Yêu thích</span></Link>}
 
       <button
         type="button"
         onClick={handleLogout}
         disabled={loading}
-        className="inline-flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-sm font-semibold text-red-600 transition hover:bg-red-100 disabled:opacity-60"
+        className="inline-flex h-10 items-center gap-2 rounded-xl border border-red-200/80 bg-background px-3 text-xs font-semibold text-red-600 transition hover:border-red-300 hover:bg-red-50 disabled:opacity-60 sm:text-sm"
       >
         <LogOut size={16} />
         {loading ? "Đang thoát..." : "Đăng xuất"}

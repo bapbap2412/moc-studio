@@ -1,7 +1,7 @@
 "use server";
 
 import bcrypt from "bcryptjs";
-import type { RowDataPacket } from "mysql2/promise";
+import type { ResultSetHeader, RowDataPacket } from "mysql2/promise";
 import { revalidatePath } from "next/cache";
 import { randomUUID } from "node:crypto";
 import pool from "@/lib/db";
@@ -211,10 +211,13 @@ export async function deleteAddress(addressId: string): Promise<ProfileActionSta
   } finally { connection.release(); }
 }
 
-export async function createOrderRequest(orderId: string, requestType: "cancel" | "return", reason: string): Promise<ProfileActionState> {
+export async function createOrderRequest(orderId: string, requestType: "cancel" | "return", reason: string, attachmentIds: string[] = []): Promise<ProfileActionState> {
   const session = await customerSession();
   if (!session) return { ok: false, message: "Vui lòng đăng nhập bằng tài khoản khách hàng." };
   if (!validAddressId(orderId) || !["cancel", "return"].includes(requestType)) return { ok: false, message: "Yêu cầu không hợp lệ." };
+  if (!Array.isArray(attachmentIds) || attachmentIds.length > 3 || (requestType !== "return" && attachmentIds.length > 0) || attachmentIds.some((id) => !validAddressId(id)) || new Set(attachmentIds).size !== attachmentIds.length) {
+    return { ok: false, message: "Tệp đính kèm không hợp lệ. Mỗi yêu cầu hoàn trả nhận tối đa 3 ảnh hoặc video." };
+  }
   const cleanReason = reason.trim();
   if (cleanReason.length < 5 || cleanReason.length > 1000) return { ok: false, message: "Vui lòng nhập lý do từ 5 đến 1.000 ký tự." };
   const connection = await pool.getConnection();
@@ -231,18 +234,35 @@ export async function createOrderRequest(orderId: string, requestType: "cancel" 
     if (!order) { await connection.rollback(); return { ok: false, message: "Không tìm thấy đơn hàng." }; }
     if (requestType === "cancel" && !["pending", "confirmed"].includes(order.status)) {
       await connection.rollback();
-      return { ok: false, message: "Chỉ có thể yêu cầu hủy đơn đang chờ xử lý hoặc đã xác nhận." };
+      return { ok: false, message: "Không thể hủy đơn khi đơn đã chuyển sang giao hàng. Chỉ đơn đang chờ xử lý hoặc đã xác nhận mới được yêu cầu hủy." };
     }
     if (requestType === "return") {
       const settings = await getStoreSettings();
       if (order.status !== "completed" || order.delivered_days_ago == null || Number(order.delivered_days_ago) > settings.returnDays) {
         await connection.rollback();
-        return { ok: false, message: `Chỉ nhận yêu cầu đổi trả cho đơn đã giao trong ${settings.returnDays} ngày.` };
+        return { ok: false, message: `Chỉ nhận yêu cầu hoàn trả cho đơn đã giao trong ${settings.returnDays} ngày.` };
       }
     }
     const [existing] = await connection.execute<RowDataPacket[]>("SELECT id FROM customer_order_requests WHERE order_id = ? AND status = 'pending' LIMIT 1", [orderId]);
     if (existing.length) { await connection.rollback(); return { ok: false, message: "Đơn hàng đã có yêu cầu đang chờ xử lý." }; }
-    await connection.execute("INSERT INTO customer_order_requests (order_id, user_id, request_type, reason) VALUES (?, ?, ?, ?)", [orderId, session.userId, requestType, cleanReason]);
+    const [requestResult] = await connection.execute<ResultSetHeader>("INSERT INTO customer_order_requests (order_id, user_id, request_type, reason) VALUES (?, ?, ?, ?)", [orderId, session.userId, requestType, cleanReason]);
+    if (attachmentIds.length > 0) {
+      const placeholders = attachmentIds.map(() => "?").join(", ");
+      const [attachments] = await connection.execute<RowDataPacket[]>(
+        `SELECT id FROM customer_order_request_attachments
+         WHERE id IN (${placeholders}) AND order_id = ? AND user_id = ? AND request_id IS NULL FOR UPDATE`,
+        [...attachmentIds, orderId, session.userId],
+      );
+      if (attachments.length !== attachmentIds.length) {
+        await connection.rollback();
+        return { ok: false, message: "Một số tệp đính kèm không còn hợp lệ. Vui lòng tải lên lại." };
+      }
+      await connection.execute(
+        `UPDATE customer_order_request_attachments SET request_id = ?
+         WHERE id IN (${placeholders}) AND order_id = ? AND user_id = ? AND request_id IS NULL`,
+        [requestResult.insertId, ...attachmentIds, orderId, session.userId],
+      );
+    }
     await connection.commit();
     revalidatePath(`/tai-khoan/don-hang/${orderId}`);
     revalidatePath("/admin/yeu-cau-don-hang");

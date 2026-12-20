@@ -1,6 +1,6 @@
 
 import { NextResponse } from "next/server";
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import bcrypt from "bcryptjs";
 import pool from "@/lib/db";
 import { EMAIL_REGEX, PHONE_REGEX } from "@/lib/admin-server";
@@ -102,16 +102,35 @@ export async function POST(request: Request) {
     const id = randomUUID();
     const passwordHash = await bcrypt.hash(password, 12);
 
-    await pool.execute(
-      `INSERT INTO users
-        (id, email, password_hash, full_name, phone, date_of_birth, role)
-       VALUES (?, ?, ?, ?, ?, ?, 'customer')`,
-      [id, email, passwordHash, fullName, phone, dateOfBirth || null]
-    );
+    const connection = await pool.getConnection();
+    const welcomeCode = `NEW10-${randomBytes(5).toString("hex").toUpperCase()}`;
+    try {
+      await connection.beginTransaction();
+      await connection.execute(
+        `INSERT INTO users
+          (id, email, password_hash, full_name, phone, date_of_birth, role)
+         VALUES (?, ?, ?, ?, ?, ?, 'customer')`,
+        [id, email, passwordHash, fullName, phone, dateOfBirth || null]
+      );
+      await connection.execute(
+        `INSERT INTO coupons
+          (user_id, code, discount_type, value, min_order_amount, max_discount, usage_limit,
+           used_count, starts_at, ends_at, is_active, first_order_only)
+         VALUES (?, ?, 'percent', 10, 0, 100000, 1, 0, NOW(), NULL, 1, 1)`,
+        [id, welcomeCode]
+      );
+      await connection.commit();
+    } catch (error) {
+      await connection.rollback();
+      throw error;
+    } finally {
+      connection.release();
+    }
 
     return NextResponse.json(
       {
-        message: "Đăng ký thành công! Bạn có thể đăng nhập.",
+        message: `Đăng ký thành công! Mã người mới ${welcomeCode} giảm 10% cho đơn đầu tiên (tối đa 100.000đ). Mã cũng được lưu trong mục voucher tài khoản.`,
+        welcomeCode,
       },
       { status: 201 }
     );

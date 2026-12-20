@@ -5,6 +5,7 @@ import type { RowDataPacket } from "mysql2/promise";
 import pool from "@/lib/db";
 import { recordAdminAudit } from "@/lib/admin-audit";
 import { dbErrorCode, isAdmin, readText, type ActionResult, UNAUTHORIZED } from "@/lib/admin-server";
+import { PRODUCT_TYPES } from "@/lib/product-types";
 
 type CouponInput = {
   code: string;
@@ -16,6 +17,7 @@ type CouponInput = {
   startsAt: string | null;
   endsAt: string | null;
   isActive: number;
+  productType: string | null;
 };
 
 function parseCoupon(formData: FormData): { data: CouponInput } | { error: string } {
@@ -28,12 +30,17 @@ function parseCoupon(formData: FormData): { data: CouponInput } | { error: strin
   const startsRaw = readText(formData, "starts_at");
   const endsRaw = readText(formData, "ends_at");
   const isActive = formData.get("is_active") === "1" ? 1 : 0;
+  const productTypeRaw = readText(formData, "product_type");
+  const productType = productTypeRaw || null;
 
   if (!/^[A-Z0-9_-]{3,30}$/.test(code)) {
     return { error: "Mã giảm giá cần có 3–30 ký tự A-Z, số, gạch ngang hoặc gạch dưới." };
   }
   if (discountType !== "percent" && discountType !== "fixed") {
     return { error: "Loại giảm giá không hợp lệ." };
+  }
+  if (productType !== null && !(productType in PRODUCT_TYPES)) {
+    return { error: "Loại sản phẩm áp dụng không hợp lệ." };
   }
   if (!Number.isSafeInteger(value) || value < 1 || value > 1_000_000_000 || (discountType === "percent" && value > 100)) {
     return { error: discountType === "percent" ? "Phần trăm giảm phải từ 1 đến 100." : "Số tiền giảm không hợp lệ." };
@@ -70,7 +77,7 @@ function parseCoupon(formData: FormData): { data: CouponInput } | { error: strin
   const endsAt = endsRaw ? `${endsRaw.replace("T", " ")}:00` : null;
   if (startsAt && endsAt && endsAt < startsAt) return { error: "Thời điểm kết thúc phải sau thời điểm bắt đầu." };
 
-  return { data: { code, discountType, value, minOrderAmount, maxDiscount, usageLimit, startsAt, endsAt, isActive } };
+  return { data: { code, discountType, value, minOrderAmount, maxDiscount, usageLimit, startsAt, endsAt, isActive, productType } };
 }
 
 export async function saveCoupon(id: number | null, formData: FormData): Promise<ActionResult> {
@@ -79,13 +86,13 @@ export async function saveCoupon(id: number | null, formData: FormData): Promise
   const parsed = parseCoupon(formData);
   if ("error" in parsed) return { ok: false, message: parsed.error };
   const coupon = parsed.data;
-  const values = [coupon.code, coupon.discountType, coupon.value, coupon.minOrderAmount, coupon.maxDiscount, coupon.usageLimit, coupon.startsAt, coupon.endsAt, coupon.isActive];
+  const values = [coupon.code, coupon.discountType, coupon.value, coupon.minOrderAmount, coupon.maxDiscount, coupon.usageLimit, coupon.startsAt, coupon.endsAt, coupon.isActive, coupon.productType];
 
   try {
     if (id === null) {
       await pool.execute(
-        `INSERT INTO coupons (code, discount_type, value, min_order_amount, max_discount, usage_limit, starts_at, ends_at, is_active)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO coupons (code, discount_type, value, min_order_amount, max_discount, usage_limit, starts_at, ends_at, is_active, product_type)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         values,
       );
     } else {
@@ -102,7 +109,7 @@ export async function saveCoupon(id: number | null, formData: FormData): Promise
           return { ok: false, message: "Giới hạn lượt dùng không thể thấp hơn số lượt đã sử dụng." };
         }
         await conn.execute(
-          `UPDATE coupons SET code=?, discount_type=?, value=?, min_order_amount=?, max_discount=?, usage_limit=?, starts_at=?, ends_at=?, is_active=?
+          `UPDATE coupons SET code=?, discount_type=?, value=?, min_order_amount=?, max_discount=?, usage_limit=?, starts_at=?, ends_at=?, is_active=?, product_type=?
            WHERE id=?`,
           [...values, id],
         );

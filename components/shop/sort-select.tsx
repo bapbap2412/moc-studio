@@ -24,7 +24,7 @@ export function SortSelect() {
         id="sort"
         value={searchParams.get('sort') ?? ''}
         onChange={(e) => onChange(e.target.value)}
-        className="h-10 border border-border bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="h-11 min-w-40 rounded-lg border border-border bg-card px-3.5 text-sm outline-none transition focus-visible:ring-2 focus-visible:ring-ring"
       >
         <option value="">Nổi bật</option>
         <option value="newest">Mới nhất</option>

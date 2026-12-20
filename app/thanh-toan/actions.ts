@@ -12,12 +12,15 @@ import { isSePayConfigured } from "@/lib/payment/sepay";
 import { getStoreSettings } from "@/lib/store-settings";
 import { writeInventoryMovement } from "@/lib/inventory";
 import { sendOrderEmail } from "@/lib/order-email";
+import { PRODUCT_TYPES } from "@/lib/product-types";
 
 const MAX_LINES = 30;
 const MAX_QTY_PER_VARIANT = 20;
 
 type CheckoutResult = { ok: true; code: string } | { ok: false; message: string };
-type CouponResult = { ok: true; code: string; discount: number } | { ok: false; message: string };
+type CouponResult =
+  | { ok: true; code: string; discount: number; discountType: string; value: number; maxDiscount: number | null; productType: string | null; productLabel: string | null; firstOrderOnly: boolean }
+  | { ok: false; message: string };
 
 type CouponRow = RowDataPacket & {
   id: number;
@@ -28,7 +31,11 @@ type CouponRow = RowDataPacket & {
   max_discount: number | null;
   usage_limit: number | null;
   used_count: number;
+  product_type: string | null;
+  first_order_only: number;
 };
+
+type CouponCartLine = { productType: string; lineSubtotal: number };
 
 function getCouponDiscount(coupon: CouponRow, subtotal: number) {
   if (coupon.discount_type === "percent") {
@@ -39,10 +46,10 @@ function getCouponDiscount(coupon: CouponRow, subtotal: number) {
   return 0;
 }
 
-async function findValidCoupon(query: (sql: string, values: unknown[]) => Promise<[RowDataPacket[], unknown]>, code: string, subtotal: number, userId: string, lock = false) {
+async function findValidCoupon(query: (sql: string, values: unknown[]) => Promise<[RowDataPacket[], unknown]>, code: string, subtotal: number, userId: string, lines: CouponCartLine[], lock = false) {
   const [rows] = await query(
     `SELECT id, code, discount_type, value, min_order_amount, max_discount,
-      usage_limit, used_count
+      usage_limit, used_count, product_type, first_order_only
      FROM coupons
      WHERE code = ? AND is_active = 1
        AND (starts_at IS NULL OR starts_at <= NOW())
@@ -54,24 +61,57 @@ async function findValidCoupon(query: (sql: string, values: unknown[]) => Promis
   );
   const coupon = rows[0] as CouponRow | undefined;
   if (!coupon) return { coupon: null, message: "Mã giảm giá không hợp lệ, đã hết lượt hoặc hết hạn." };
+  if (coupon.first_order_only) {
+    const [previousOrders] = await query(
+      "SELECT id FROM orders WHERE user_id = ? AND status <> 'cancelled' LIMIT 1",
+      [userId],
+    );
+    if (previousOrders.length) return { coupon: null, message: "Mã người mới chỉ áp dụng cho đơn hàng đầu tiên." };
+  }
   if (subtotal < Number(coupon.min_order_amount)) {
     return { coupon: null, message: `Đơn hàng cần đạt ${Number(coupon.min_order_amount).toLocaleString("vi-VN")}đ để dùng mã này.` };
   }
-  const discount = getCouponDiscount(coupon, subtotal);
+  const eligibleSubtotal = coupon.product_type
+    ? lines.filter((line) => line.productType === coupon.product_type).reduce((sum, line) => sum + line.lineSubtotal, 0)
+    : subtotal;
+  if (eligibleSubtotal <= 0) return { coupon: null, message: "Mã này không áp dụng cho sản phẩm trong giỏ hàng." };
+  const discount = getCouponDiscount(coupon, eligibleSubtotal);
   if (discount <= 0) return { coupon: null, message: "Mã giảm giá không áp dụng được cho đơn hàng này." };
   return { coupon, discount };
 }
 
-export async function previewCoupon(codeInput: string, subtotal: number): Promise<CouponResult> {
+export async function previewCoupon(codeInput: string, cartItems: { variantId: string; quantity: number }[]): Promise<CouponResult> {
   const session = await getSession();
   if (!session || session.role !== "customer") return { ok: false, message: "Vui lòng đăng nhập để dùng mã giảm giá." };
   const code = codeInput.trim().toUpperCase();
-  if (!/^[A-Z0-9_-]{3,30}$/.test(code) || !Number.isSafeInteger(subtotal) || subtotal <= 0) {
+  if (!/^[A-Z0-9_-]{3,30}$/.test(code) || !Array.isArray(cartItems) || cartItems.length === 0 || cartItems.length > MAX_LINES || cartItems.some((item) => !item || typeof item.variantId !== "string" || !/^[0-9a-f-]{36}$/i.test(item.variantId) || !Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > MAX_QTY_PER_VARIANT)) {
     return { ok: false, message: "Vui lòng nhập mã giảm giá hợp lệ." };
   }
-  const result = await findValidCoupon((sql, values) => pool.query<RowDataPacket[]>(sql, values), code, subtotal, session.userId);
+  const variantIds = cartItems.map((item) => item.variantId);
+  const [variantRows] = await pool.query<RowDataPacket[]>(
+    `SELECT pv.id, p.product_type, COALESCE(pv.price_override, p.sale_price, p.base_price) AS price
+     FROM product_variants pv JOIN products p ON p.id = pv.product_id
+     WHERE pv.id IN (?) AND p.status = 'active'`,
+    [variantIds],
+  );
+  if (variantRows.length !== variantIds.length) return { ok: false, message: "Sản phẩm trong giỏ hàng đã thay đổi. Vui lòng tải lại trang." };
+  const quantities = new Map(cartItems.map((item) => [item.variantId, item.quantity]));
+  const lines = variantRows.map((row) => ({ productType: String(row.product_type), lineSubtotal: Number(row.price) * (quantities.get(String(row.id)) ?? 0) }));
+  const subtotal = lines.reduce((sum, line) => sum + line.lineSubtotal, 0);
+  const result = await findValidCoupon((sql, values) => pool.query<RowDataPacket[]>(sql, values), code, subtotal, session.userId, lines);
   if (!result.coupon || !("discount" in result)) return { ok: false, message: result.message ?? "Mã giảm giá không hợp lệ." };
-  return { ok: true, code, discount: result.discount };
+  const coupon = result.coupon;
+  return {
+    ok: true,
+    code,
+    discount: result.discount,
+    discountType: coupon.discount_type,
+    value: Number(coupon.value),
+    maxDiscount: coupon.max_discount === null ? null : Number(coupon.max_discount),
+    productType: coupon.product_type,
+    productLabel: coupon.product_type ? PRODUCT_TYPES[coupon.product_type as keyof typeof PRODUCT_TYPES] ?? coupon.product_type : null,
+    firstOrderOnly: Number(coupon.first_order_only) === 1,
+  };
 }
 
 function readText(formData: FormData, key: string) {
@@ -146,7 +186,7 @@ export async function submitCustomerOrder(formData: FormData): Promise<CheckoutR
     await conn.beginTransaction();
     const variantIds = [...quantities.keys()];
     const [variants] = await conn.query<RowDataPacket[]>(
-      `SELECT pv.id, pv.stock_quantity, p.name AS product_name, p.status,
+      `SELECT pv.id, pv.stock_quantity, p.name AS product_name, p.status, p.product_type,
         COALESCE(c.name, '—') AS color_name, COALESCE(s.name, '—') AS size_name,
         COALESCE(pv.price_override, p.sale_price, p.base_price) AS price
        FROM product_variants pv
@@ -172,7 +212,11 @@ export async function submitCustomerOrder(formData: FormData): Promise<CheckoutR
     let couponId: number | null = null;
     let discountAmount = 0;
     if (couponCode) {
-      const couponResult = await findValidCoupon((sql, values) => conn.query<RowDataPacket[]>(sql, values), couponCode, subtotal, session.userId, true);
+      const couponLines = variants.map((variant) => ({
+        productType: String(variant.product_type),
+        lineSubtotal: Number(variant.price) * (quantities.get(String(variant.id)) ?? 0),
+      }));
+      const couponResult = await findValidCoupon((sql, values) => conn.query<RowDataPacket[]>(sql, values), couponCode, subtotal, session.userId, couponLines, true);
       if (!couponResult.coupon || !("discount" in couponResult)) throw new Error(couponResult.message ?? "Mã giảm giá không hợp lệ.");
       couponId = Number(couponResult.coupon.id);
       discountAmount = couponResult.discount;

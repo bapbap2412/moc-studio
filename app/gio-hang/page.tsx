@@ -5,6 +5,7 @@ import { CustomerOrderStatuses, type CustomerOrderStatus } from '@/components/or
 import { getSession } from '@/lib/session'
 import pool from '@/lib/db'
 import { getStoreSettings } from '@/lib/store-settings'
+import { ShoppingBag } from 'lucide-react'
 
 export const metadata: Metadata = { title: 'Giỏ hàng' }
 
@@ -35,8 +36,8 @@ export default async function CartPage() {
   }
 
   return (
-    <div className="mx-auto max-w-7xl px-4 pt-10 md:px-8">
-      <h1 className="font-serif text-4xl md:text-5xl">Giỏ hàng</h1>
+    <div className="mx-auto max-w-6xl px-4 py-8 md:px-8 md:py-12">
+      <div className="mb-7 flex flex-wrap items-end justify-between gap-4"><div><p className="text-xs font-medium uppercase tracking-[.18em] text-muted-foreground">MỘC Studio <span className="mx-1.5">/</span> Mua sắm</p><h1 className="mt-2 font-serif text-4xl md:text-5xl">Giỏ hàng</h1><p className="mt-2 text-sm text-muted-foreground">Kiểm tra sản phẩm trước khi hoàn tất đơn hàng.</p></div><div className="hidden h-12 w-12 items-center justify-center rounded-full bg-secondary text-primary sm:flex"><ShoppingBag className="h-5 w-5" aria-hidden="true" /></div></div>
       <CartView shippingFee={settings.shippingFee} freeShippingThreshold={settings.freeShippingThreshold} />
       {session?.role === 'customer' && <CustomerOrderStatuses orders={recentOrders} title="Theo dõi đơn hàng" />}
     </div>

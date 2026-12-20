@@ -54,38 +54,35 @@ export default async function ProductsPage({ searchParams }: { searchParams: Sea
   const title = filters.q ? `Kết quả cho “${filters.q}”` : (category?.name ?? 'Tất cả sản phẩm')
 
   return (
-    <div className="mx-auto max-w-7xl px-4 pt-10 md:px-8">
+    <main className="mx-auto max-w-7xl px-4 py-8 md:px-8 md:py-12">
       <nav aria-label="Breadcrumb" className="text-xs text-muted-foreground">
-        <ol className="flex gap-2">
-          <li>Trang chủ</li>
-          <li aria-hidden="true">/</li>
-          <li className="text-foreground">{category?.name ?? 'Sản phẩm'}</li>
-        </ol>
+        <ol className="flex gap-2"><li><Link href="/" className="transition hover:text-foreground">Trang chủ</Link></li><li aria-hidden="true">/</li><li className="text-foreground">{category?.name ?? (filters.q ? 'Tìm kiếm' : 'Sản phẩm')}</li></ol>
       </nav>
-      <div className="mt-4 flex flex-col gap-4 border-b border-border pb-6 md:flex-row md:items-end md:justify-between">
+      <div className="mt-5 flex flex-col gap-4 border-b border-border pb-6 md:flex-row md:items-end md:justify-between">
         <div>
-          <h1 className="font-serif text-4xl md:text-5xl">{title}</h1>
+          <p className="text-xs font-medium uppercase tracking-[.18em] text-muted-foreground">MỘC Studio <span className="mx-1.5">/</span> Bộ sưu tập</p>
+          <h1 className="mt-2 font-serif text-4xl md:text-5xl">{title}</h1>
           <p className="mt-2 text-sm text-muted-foreground">{productPage.total} sản phẩm</p>
         </div>
         <SortSelect />
       </div>
 
-      <div className="mt-8 flex flex-col gap-10 lg:flex-row">
+      <div className="mt-8 grid items-start gap-8 lg:grid-cols-[200px_minmax(0,1fr)] lg:gap-12">
         <ShopFilters categories={catalog.categories} colors={catalog.colors} sizes={catalog.sizes} />
         <div className="flex-1">
           {results.length > 0 ? (
-            <div className="grid grid-cols-2 gap-x-4 gap-y-10 md:grid-cols-3">
+            <div className="grid grid-cols-2 gap-x-4 gap-y-10 md:grid-cols-3 md:gap-x-5 md:gap-y-12">
               {results.map((p, i) => (
                 <ProductCard key={p.id} product={p} priority={i < 3} />
               ))}
             </div>
           ) : productPage.unavailable ? (
-            <div role="status" className="flex flex-col items-center gap-2 border border-dashed border-border py-20 text-center">
+            <div role="status" className="flex flex-col items-center gap-2 rounded-2xl border border-border bg-card py-20 text-center">
               <p className="font-serif text-2xl">Chưa tải được danh sách sản phẩm</p>
               <p className="text-sm text-muted-foreground">Vui lòng thử lại sau. Nếu lỗi tiếp tục xảy ra, hãy liên hệ cửa hàng.</p>
             </div>
           ) : (
-            <div className="flex flex-col items-center gap-2 border border-dashed border-border py-20 text-center">
+            <div className="flex flex-col items-center gap-2 rounded-2xl border border-border bg-card py-20 text-center">
               <p className="font-serif text-2xl">Không tìm thấy sản phẩm</p>
               <p className="text-sm text-muted-foreground">Hãy thử bỏ bớt bộ lọc hoặc tìm với từ khóa khác.</p>
             </div>
@@ -103,6 +100,6 @@ export default async function ProductsPage({ searchParams }: { searchParams: Sea
           )}
         </div>
       </div>
-    </div>
+    </main>
   )
 }

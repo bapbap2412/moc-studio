@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { saveCoupon, setCouponActive } from "@/app/admin/ma-giam-gia/actions";
 import { Field, FormActions, Modal, SearchInput, inputClass, primaryButtonClass } from "@/components/admin/admin-ui";
 import { formatPrice } from "@/lib/format";
+import { PRODUCT_TYPES } from "@/lib/product-types";
 
 export type AdminCoupon = {
   id: number;
@@ -19,6 +20,7 @@ export type AdminCoupon = {
   starts_at: string | null;
   ends_at: string | null;
   is_active: boolean;
+  product_type: string | null;
 };
 
 function localDate(value: string | null) {
@@ -82,6 +84,7 @@ export function CouponsManager({ coupons, total, currentPage, pageSize, initialQ
             <table className="w-full min-w-220 text-left text-sm">
               <thead className="bg-[#faf9f6] text-xs text-neutral-500">
                 <tr>
+                  <th className="px-5 py-4 text-left font-medium">Áp dụng cho</th>
                   <th className="px-5 py-4 font-medium">Mã</th>
                   <th className="px-5 py-4 font-medium">Ưu đãi</th>
                   <th className="px-5 py-4 font-medium">Điều kiện</th>
@@ -94,6 +97,7 @@ export function CouponsManager({ coupons, total, currentPage, pageSize, initialQ
               <tbody className="divide-y divide-[#eeeae2]">
                 {coupons.map((coupon) => (
                   <tr key={coupon.id}>
+                    <td className="px-5 py-4 text-neutral-600">{coupon.product_type ? PRODUCT_TYPES[coupon.product_type as keyof typeof PRODUCT_TYPES] ?? coupon.product_type : "Tất cả sản phẩm"}</td>
                     <td className="px-5 py-4 font-semibold">{coupon.code}</td>
                     <td className="px-5 py-4">{coupon.discount_type === "percent" ? `${coupon.value}%${coupon.max_discount ? ` · tối đa ${formatPrice(coupon.max_discount)}` : ""}` : formatPrice(coupon.value)}</td>
                     <td className="px-5 py-4 text-neutral-600">Đơn từ {formatPrice(coupon.min_order_amount)}</td>
@@ -124,6 +128,12 @@ export function CouponsManager({ coupons, total, currentPage, pageSize, initialQ
       <Modal open={formOpen} onClose={() => !pending && setFormOpen(false)} title={editing ? `Sửa mã ${editing.code}` : "Tạo mã giảm giá"}>
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Áp dụng cho sản phẩm" htmlFor="coupon-product-type" hint="Để trống để áp dụng cho toàn bộ sản phẩm.">
+              <select id="coupon-product-type" name="product_type" defaultValue={editing?.product_type ?? ""} className={inputClass}>
+                <option value="">Tất cả sản phẩm</option>
+                {Object.entries(PRODUCT_TYPES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              </select>
+            </Field>
             <Field label="Mã giảm giá" htmlFor="coupon-code" required hint="3–30 ký tự A-Z, số, _ hoặc -.">
               <input id="coupon-code" name="code" required minLength={3} maxLength={30} defaultValue={editing?.code} onChange={(event) => { event.currentTarget.value = event.currentTarget.value.toUpperCase(); }} className={inputClass} />
             </Field>

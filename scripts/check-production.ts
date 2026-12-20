@@ -19,7 +19,7 @@ const REQUIRED_CHECKS = [
   "chk_reviews_rating", "chk_reviews_comment",
 ];
 
-const REQUIRED_INDEXES = ["uq_addresses_single_default", "uq_order_items_variant"];
+const REQUIRED_INDEXES = ["uq_addresses_single_default", "uq_order_items_variant", "idx_customer_order_request_attachments_request", "idx_customer_order_request_attachments_order_user"];
 const REQUIRED_FOREIGN_KEYS = [
   "fk_addresses_user", "fk_categories_parent", "fk_products_category",
   "fk_images_product", "fk_images_color", "fk_variants_product", "fk_variants_color", "fk_variants_size",
@@ -28,6 +28,7 @@ const REQUIRED_FOREIGN_KEYS = [
   "fk_reviews_product", "fk_reviews_user", "fk_wishlists_user", "fk_wishlists_product",
   "fk_product_colors_product", "fk_product_colors_color", "fk_variants_product_color", "fk_images_product_color",
   "fk_order_status_history_order", "fk_customer_order_requests_order", "fk_customer_order_requests_user",
+  "fk_customer_order_request_attachments_request", "fk_customer_order_request_attachments_order", "fk_customer_order_request_attachments_user",
 ];
 
 function isTiDB(version: string, versionComment: string) {
@@ -153,22 +154,22 @@ async function main() {
 
     const [tableRows] = await connection.execute<mysql.RowDataPacket[]>(
       `SELECT table_name FROM information_schema.tables
-       WHERE table_schema = ? AND table_name IN ('orders','coupons','reviews','wishlists','product_variants','product_colors','loyalty_points','password_reset_tokens','store_settings','order_status_history','customer_order_requests','api_rate_limits','email_outbox')`,
+       WHERE table_schema = ? AND table_name IN ('orders','coupons','reviews','wishlists','product_variants','product_colors','loyalty_points','password_reset_tokens','store_settings','order_status_history','customer_order_requests','customer_order_request_attachments','api_rate_limits','email_outbox')`,
       [dbName],
     );
     const tables = new Set(tableRows.map((row) => String(row.table_name)));
-    const requiredTables = ["orders", "coupons", "reviews", "wishlists", "product_variants", "product_colors", "loyalty_points", "password_reset_tokens", "store_settings", "order_status_history", "customer_order_requests", "api_rate_limits", "email_outbox"];
+    const requiredTables = ["orders", "coupons", "reviews", "wishlists", "product_variants", "product_colors", "loyalty_points", "password_reset_tokens", "store_settings", "order_status_history", "customer_order_requests", "customer_order_request_attachments", "api_rate_limits", "email_outbox"];
     const missingTables = requiredTables.filter((table) => !tables.has(table));
-    if (missingTables.length) throw new Error(`Missing expected MySQL tables: ${missingTables.join(", ")}. Run migrations 021 and 023-024 for order tracking, shared rate limits, and the email outbox.`);
+    if (missingTables.length) throw new Error(`Missing expected MySQL tables: ${missingTables.join(", ")}. Run migrations 021, 023-024, and 026 for order tracking, shared rate limits, email, and private return attachments.`);
 
     const [featureColumns] = await connection.execute<mysql.RowDataPacket[]>(
       `SELECT table_name, column_name FROM information_schema.columns
-       WHERE table_schema = ? AND ((table_name = 'users' AND column_name IN ('membership_tier','date_of_birth')) OR (table_name = 'coupons' AND column_name = 'user_id') OR (table_name = 'products' AND column_name = 'size_guide') OR (table_name = 'store_settings' AND column_name = 'warranty_policy'))`,
+       WHERE table_schema = ? AND ((table_name = 'users' AND column_name IN ('membership_tier','date_of_birth')) OR (table_name = 'coupons' AND column_name IN ('user_id','product_type','first_order_only')) OR (table_name = 'products' AND column_name = 'size_guide') OR (table_name = 'store_settings' AND column_name = 'warranty_policy'))`,
       [dbName],
     );
     const columns = new Set(featureColumns.map((row) => `${row.table_name}.${row.column_name}`));
-    const missingColumns = ["users.membership_tier", "users.date_of_birth", "coupons.user_id", "products.size_guide", "store_settings.warranty_policy"].filter((name) => !columns.has(name));
-    if (missingColumns.length) throw new Error(`Missing feature migration columns; run migrations 016–017, 020, and 025: ${missingColumns.join(", ")}`);
+    const missingColumns = ["users.membership_tier", "users.date_of_birth", "coupons.user_id", "coupons.product_type", "coupons.first_order_only", "products.size_guide", "store_settings.warranty_policy"].filter((name) => !columns.has(name));
+    if (missingColumns.length) throw new Error(`Missing feature migration columns; run migrations 016–017, 020, 025, and 027: ${missingColumns.join(", ")}`);
 
     const [adultGuideRows] = await connection.execute<mysql.RowDataPacket[]>(
       `SELECT COUNT(*) AS missing FROM products p

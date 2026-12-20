@@ -17,13 +17,13 @@ export default async function WishlistPage() {
   const products = (await getStoreProducts()).filter((product) => ids.has(product.id));
 
   return (
-    <main className="mx-auto min-h-[60vh] max-w-7xl px-4 py-12 md:px-8">
-      <p className="text-xs uppercase tracking-widest text-muted-foreground">Tài khoản</p>
-      <h1 className="mt-2 font-serif text-4xl">Sản phẩm yêu thích</h1>
-      {products.length ? <div className="mt-8 grid grid-cols-2 gap-x-4 gap-y-10 lg:grid-cols-4">{products.map((product) => <ProductCard key={product.id} product={product} />)}</div> : (
-        <div className="mt-8 border border-dashed border-border py-16 text-center">
+    <main className="mx-auto min-h-[60vh] max-w-7xl px-4 py-8 md:px-8 md:py-12">
+      <p className="text-xs font-medium uppercase tracking-[.18em] text-muted-foreground">MỘC Studio <span className="mx-1.5">/</span> Tài khoản</p>
+      <div className="mt-5 border-b border-border pb-6"><h1 className="font-serif text-4xl md:text-5xl">Sản phẩm yêu thích</h1><p className="mt-2 text-sm text-muted-foreground">{products.length} sản phẩm</p></div>
+      {products.length ? <div className="mt-8 grid grid-cols-2 gap-x-4 gap-y-10 md:grid-cols-3 md:gap-x-5 md:gap-y-12">{products.map((product) => <ProductCard key={product.id} product={product} />)}</div> : (
+        <div className="mt-8 rounded-2xl border border-border bg-card py-16 text-center">
           <p className="text-sm text-muted-foreground">Danh sách yêu thích đang trống.</p>
-          <Link href="/san-pham" className="mt-4 inline-block text-sm underline underline-offset-4">Khám phá sản phẩm</Link>
+          <Link href="/san-pham" className="mt-4 inline-flex items-center rounded-full bg-primary px-5 py-2.5 text-sm text-primary-foreground">Khám phá sản phẩm</Link>
         </div>
       )}
     </main>

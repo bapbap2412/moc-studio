@@ -8,7 +8,6 @@ import {
   createOrder,
   deleteOrder,
   updateOrder,
-  updateOrderStatus,
 } from "@/app/admin/don-hang/actions";
 import {
   Badge,
@@ -189,22 +188,15 @@ export function OrdersManager({
                       </td>
                       <td className="px-6 py-4 font-medium">{formatPrice(o.total)}</td>
                       <td className="px-6 py-4">
-                        <select
-                          value={o.status}
-                          disabled={pending}
-                          onChange={(e) => run(() => updateOrderStatus(o.id, e.target.value))}
-                          aria-label={`Trạng thái đơn ${o.code}`}
+                        <Badge
+                          aria-label={`Trạng thái đơn ${o.code}: ${status?.label ?? o.status}`}
                           className={cn(
-                            "h-8 cursor-pointer rounded-full border-0 px-3 text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-[#4b5735]/20 disabled:cursor-wait",
+                            "px-3 py-1 text-xs",
                             status?.badgeClass ?? "bg-neutral-100 text-neutral-700",
                           )}
                         >
-                          {Object.entries(ORDER_STATUSES).map(([value, meta]) => (
-                            <option key={value} value={value} disabled={value === "completed" && o.payment_status === "unpaid"} className="bg-white text-[#4b5735]">
-                              {meta.label}
-                            </option>
-                          ))}
-                        </select>
+                          {status?.label ?? o.status}
+                        </Badge>
                       </td>
                       <td className="px-6 py-4">
                         <div className="flex justify-end gap-1">

@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
-import { ChevronDown, Menu, Moon, Search, ShoppingBag, Sun, X } from 'lucide-react'
+import { ChevronDown, Menu, Moon, Search, ShoppingBag, Sun, Truck, X } from 'lucide-react'
 import { useCart } from '@/components/cart-provider'
 import { HeaderAuth } from "@/components/auth/header-auth";
 import { PRODUCT_TYPES } from '@/lib/product-types'
@@ -60,23 +60,24 @@ export function SiteHeader({ freeShippingThreshold, returnDays }: { freeShipping
   }
 
   return (
-    <header className="sticky top-0 z-40 border-b border-border bg-background/90 backdrop-blur">
-      <p className="bg-primary px-4 py-2 text-center text-xs tracking-wide text-primary-foreground">
-        Miễn phí giao hàng cho đơn từ {new Intl.NumberFormat('vi-VN').format(freeShippingThreshold)}₫ · Đổi trả trong {returnDays} ngày
-      </p>
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 md:px-8">
-        <div className="flex flex-1 items-center gap-8">
+    <header className="sticky top-0 z-40 border-b border-border/80 bg-background/95 shadow-[0_8px_24px_-22px_rgba(35,31,24,.5)] backdrop-blur-xl">
+      <div className="flex min-h-8 items-center justify-center gap-2 bg-primary px-3 py-1.5 text-center text-[11px] font-medium tracking-wide text-primary-foreground sm:text-xs">
+        <Truck size={14} className="hidden shrink-0 sm:block" aria-hidden="true" />
+        <p>Miễn phí giao hàng cho đơn từ {new Intl.NumberFormat('vi-VN').format(freeShippingThreshold)}₫ <span className="mx-1 opacity-60">·</span> Đổi trả trong {returnDays} ngày</p>
+      </div>
+      <div className="mx-auto grid h-[70px] max-w-[1440px] grid-cols-[1fr_auto_1fr] items-center gap-2 px-4 sm:px-6 lg:px-8">
+        <div className="flex min-w-0 items-center gap-3 xl:gap-6">
           <button
             type="button"
-            className="md:hidden"
+            className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-transparent transition hover:border-border hover:bg-card xl:hidden"
             onClick={() => setMenuOpen((o) => !o)}
             aria-label={menuOpen ? 'Đóng menu' : 'Mở menu'}
             aria-expanded={menuOpen}
           >
             {menuOpen ? <X className="size-5" /> : <Menu className="size-5" />}
           </button>
-          <nav aria-label="Danh mục chính" className="hidden md:block">
-            <ul className="flex items-center gap-7 text-sm">
+          <nav aria-label="Danh mục chính" className="hidden xl:block">
+            <ul className="flex items-center gap-5 text-[13px] xl:gap-7 xl:text-sm">
               {navLinks.map((link) => link.href.includes('category=phu-kien') ? (
                 <li
                   key={link.href}
@@ -84,19 +85,19 @@ export function SiteHeader({ freeShippingThreshold, returnDays }: { freeShipping
                   onMouseEnter={() => setAccessoryMenuOpen(true)}
                   onMouseLeave={() => setAccessoryMenuOpen(false)}
                 >
-                  <Link href={link.href} className="inline-flex items-center gap-1 transition-colors hover:text-accent">
+                  <Link href={link.href} className="group inline-flex items-center gap-1.5 whitespace-nowrap py-2 transition-colors hover:text-primary">
                     {link.label}
-                    <ChevronDown size={14} />
+                    <ChevronDown size={13} className="transition-transform group-hover:rotate-180" />
                   </Link>
                   {accessoryMenuOpen && (
-                    <div className="absolute left-0 top-full z-50 w-56 pt-3">
-                      <div className="border border-border bg-background p-2 shadow-lg">
+                  <div className="absolute left-0 top-full z-50 w-56 pt-3">
+                    <div className="rounded-xl border border-border bg-card p-2 shadow-xl shadow-foreground/5">
                         {accessoryLinks.map((accessory) => (
                           <Link
                             key={accessory.href}
                             href={accessory.href}
                             onClick={() => setAccessoryMenuOpen(false)}
-                            className="block px-3 py-2.5 text-sm transition-colors hover:bg-muted"
+                            className="block rounded-lg px-3 py-2.5 text-sm transition-colors hover:bg-secondary"
                           >
                             {accessory.label}
                           </Link>
@@ -107,7 +108,7 @@ export function SiteHeader({ freeShippingThreshold, returnDays }: { freeShipping
                 </li>
               ) : (
                 <li key={link.href}>
-                  <Link href={link.href} className="transition-colors hover:text-accent">
+                  <Link href={link.href} className="whitespace-nowrap py-2 transition-colors hover:text-primary">
                     {link.label}
                   </Link>
                 </li>
@@ -121,14 +122,14 @@ export function SiteHeader({ freeShippingThreshold, returnDays }: { freeShipping
                   type="button"
                   onClick={() => setBrandMenuOpen((open) => !open)}
                   aria-expanded={brandMenuOpen}
-                  className="inline-flex items-center gap-1 whitespace-nowrap transition-colors hover:text-accent"
+                  className="group inline-flex items-center gap-1.5 whitespace-nowrap py-2 transition-colors hover:text-primary"
                 >
                   Thông tin thương hiệu
-                  <ChevronDown size={14} />
+                  <ChevronDown size={13} className="transition-transform group-hover:rotate-180" />
                 </button>
                 {brandMenuOpen && (
                   <div className="absolute left-0 top-full z-50 w-72 pt-3">
-                    <div className="border border-border bg-background p-2 shadow-lg">
+                    <div className="rounded-xl border border-border bg-card p-2 shadow-xl shadow-foreground/5">
                       {brandLinks.map((link) => (
                         <Link
                           key={link.href}
@@ -147,15 +148,15 @@ export function SiteHeader({ freeShippingThreshold, returnDays }: { freeShipping
           </nav>
         </div>
 
-        <Link href="/" className="font-serif text-2xl tracking-[0.2em]" aria-label="MỘC Studio — Trang chủ">
+        <Link href="/" className="justify-self-center rounded-lg px-2 font-serif text-[25px] tracking-[0.22em] transition-opacity hover:opacity-75 sm:text-[27px]" aria-label="MỘC Studio — Trang chủ">
           MỘC
         </Link>
 
-        <div className="flex flex-1 items-center justify-end gap-1">
+        <div className="flex min-w-0 items-center justify-end gap-0.5 sm:gap-1">
           <button
             type="button"
             onClick={() => setSearchOpen((o) => !o)}
-            className="flex size-10 items-center justify-center rounded-sm hover:bg-muted"
+            className="flex size-10 items-center justify-center rounded-xl border border-transparent transition hover:border-border hover:bg-card"
             aria-label="Tìm kiếm"
             aria-expanded={searchOpen}
           >
@@ -165,7 +166,7 @@ export function SiteHeader({ freeShippingThreshold, returnDays }: { freeShipping
           <button
             type="button"
             onClick={toggleTheme}
-            className="flex size-10 items-center justify-center rounded-sm hover:bg-muted"
+            className="flex size-10 items-center justify-center rounded-xl border border-transparent transition hover:border-border hover:bg-card"
             aria-label={theme === 'dark' ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'}
             title={theme === 'dark' ? 'Giao diện sáng' : 'Giao diện tối'}
           >
@@ -173,12 +174,12 @@ export function SiteHeader({ freeShippingThreshold, returnDays }: { freeShipping
           </button>
           <Link
             href="/gio-hang"
-            className="relative flex size-10 items-center justify-center rounded-sm hover:bg-muted"
+            className="relative flex size-10 items-center justify-center rounded-xl border border-transparent transition hover:border-border hover:bg-card"
             aria-label={`Giỏ hàng, ${count} sản phẩm`}
           >
             <ShoppingBag className="size-5" />
             {count > 0 && (
-              <span className="absolute top-1 right-1 flex size-4 items-center justify-center rounded-full bg-accent text-[10px] font-medium text-accent-foreground">
+              <span className="absolute right-0.5 top-0.5 flex size-[17px] items-center justify-center rounded-full bg-accent text-[10px] font-semibold text-accent-foreground ring-2 ring-background">
                 {count}
               </span>
             )}
@@ -209,7 +210,7 @@ export function SiteHeader({ freeShippingThreshold, returnDays }: { freeShipping
       )}
 
       {menuOpen && (
-        <nav aria-label="Menu di động" className="border-t border-border md:hidden">
+        <nav aria-label="Menu di động" className="border-t border-border bg-background xl:hidden">
           <ul className="flex flex-col px-4 py-2">
             {navLinks.map((link) => link.href.includes('category=phu-kien') ? (
               <li key={link.href} className="border-b border-border py-3 last:border-0">

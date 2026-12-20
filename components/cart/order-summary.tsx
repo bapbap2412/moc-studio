@@ -11,15 +11,15 @@ export function OrderSummary({ subtotal, discount = 0, children, shippingFee = S
   const remaining = freeShippingThreshold - subtotal
 
   return (
-    <div className="flex flex-col gap-4 bg-secondary p-6">
-      <h2 className="font-serif text-2xl">Tóm tắt đơn hàng</h2>
+    <div className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-5 shadow-[0_8px_30px_-24px_rgba(45,39,28,.35)] sm:p-6">
+      <div><p className="text-xs font-medium uppercase tracking-[.16em] text-muted-foreground">Thanh toán</p><h2 className="mt-1 font-serif text-2xl">Tóm tắt đơn hàng</h2></div>
       {remaining > 0 && subtotal > 0 && (
         <div>
           <p className="text-xs text-muted-foreground">
             Mua thêm <span className="font-medium text-foreground">{formatPrice(remaining)}</span> để được miễn phí giao hàng
           </p>
-          <div className="mt-2 h-1 bg-border" aria-hidden="true">
-            <div className="h-full bg-accent" style={{ width: `${Math.min(100, (subtotal / freeShippingThreshold) * 100)}%` }} />
+          <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-secondary" aria-hidden="true">
+            <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${Math.min(100, (subtotal / freeShippingThreshold) * 100)}%` }} />
           </div>
         </div>
       )}
@@ -38,7 +38,7 @@ export function OrderSummary({ subtotal, discount = 0, children, shippingFee = S
             <dd>-{formatPrice(discount)}</dd>
           </div>
         )}
-        <div className="flex justify-between border-t border-border pt-3 text-base font-medium">
+        <div className="flex justify-between border-t border-border pt-4 text-base font-semibold">
           <dt>Tổng cộng</dt>
           <dd>{formatPrice(subtotal + shipping - discount)}</dd>
         </div>
