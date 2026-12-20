@@ -107,7 +107,9 @@ async function customerSession() {
   return session?.role === "customer" ? session : null;
 }
 
-function validAddressId(id: string) { return /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id); }
+function validAddressId(id: string) {
+  return /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id) || /^[1-9]\d{0,19}$/.test(id);
+}
 
 export async function createAddress(formData: FormData): Promise<ProfileActionState> {
   const session = await customerSession();
@@ -121,11 +123,21 @@ export async function createAddress(formData: FormData): Promise<ProfileActionSt
     const [rows] = await connection.execute<RowDataPacket[]>("SELECT id FROM addresses WHERE user_id = ? AND is_default = 1 LIMIT 1 FOR UPDATE", [session.userId]);
     const makeDefault = input.isDefault || rows.length === 0;
     if (makeDefault) await connection.execute("UPDATE addresses SET is_default = 0 WHERE user_id = ? AND is_default = 1", [session.userId]);
-    await connection.execute(
-      `INSERT INTO addresses (id, user_id, recipient_name, phone, province, ward, street, is_default)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      [randomUUID(), session.userId, input.recipientName, input.phone, input.province, input.ward, input.street, makeDefault ? 1 : 0],
-    );
+    const [idColumns] = await connection.execute<RowDataPacket[]>("SHOW COLUMNS FROM addresses LIKE 'id'");
+    const addressIdAutoIncrement = String(idColumns[0]?.Extra ?? "").toLowerCase().includes("auto_increment");
+    if (addressIdAutoIncrement) {
+      await connection.execute(
+        `INSERT INTO addresses (user_id, recipient_name, phone, province, ward, street, is_default)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        [session.userId, input.recipientName, input.phone, input.province, input.ward, input.street, makeDefault ? 1 : 0],
+      );
+    } else {
+      await connection.execute(
+        `INSERT INTO addresses (id, user_id, recipient_name, phone, province, ward, street, is_default)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        [randomUUID(), session.userId, input.recipientName, input.phone, input.province, input.ward, input.street, makeDefault ? 1 : 0],
+      );
+    }
     await connection.commit();
     revalidatePath("/tai-khoan");
     return { ok: true, message: "Đã thêm địa chỉ." };
