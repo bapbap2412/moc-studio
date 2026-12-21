@@ -54,7 +54,12 @@ export async function createSePayPayment(orderCode: string, returnOrigin?: strin
     }
     callbackOrigin = origin.origin;
   }
-  const resultUrl = `${callbackOrigin}/thanh-toan/ket-qua?order=${encodeURIComponent(orderCode)}`;
+  const resultUrl = (result: "success" | "error" | "cancel") => {
+    const url = new URL("/thanh-toan/ket-qua", callbackOrigin);
+    url.searchParams.set("order", orderCode);
+    url.searchParams.set("result", result);
+    return url.toString();
+  };
   const fields = client.checkout.initOneTimePaymentFields({
     operation: "PURCHASE",
     payment_method: "BANK_TRANSFER",
@@ -62,9 +67,9 @@ export async function createSePayPayment(orderCode: string, returnOrigin?: strin
     order_amount: amount,
     currency: "VND",
     order_description: `Thanh toan don hang ${orderCode}`,
-    success_url: resultUrl,
-    error_url: resultUrl,
-    cancel_url: resultUrl,
+    success_url: resultUrl("success"),
+    error_url: resultUrl("error"),
+    cancel_url: resultUrl("cancel"),
   });
 
   return { checkoutUrl: client.checkout.initCheckoutUrl(), fields };
