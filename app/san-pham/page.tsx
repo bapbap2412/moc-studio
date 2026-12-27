@@ -32,12 +32,15 @@ export default async function ProductsPage({ searchParams }: { searchParams: Sea
   const sp = await searchParams
   const sort = param(sp.sort)
   const type = param(sp.type)
+  const rawCouponCode = param(sp.coupon)?.trim().toUpperCase() ?? ''
+  const couponCode = /^[A-Z0-9_-]{3,30}$/.test(rawCouponCode) ? rawCouponCode : undefined
   const maxPrice = Number(param(sp.maxPrice))
   const requestedPage = Number(param(sp.page))
 
   const filters: ProductFilters = {
     category: param(sp.category),
     type: type && Object.prototype.hasOwnProperty.call(PRODUCT_TYPES, type) ? type as ProductType : undefined,
+    couponCode,
     q: param(sp.q),
     sizes: param(sp.sizes)?.split(',').filter((value) => value.length <= 20).slice(0, 10),
     colors: param(sp.colors)?.split(',').filter((value) => value.length <= 50).slice(0, 10),
@@ -51,16 +54,16 @@ export default async function ProductsPage({ searchParams }: { searchParams: Sea
   ])
   const results = productPage.products
   const category = catalog.categories.find((c) => c.slug === filters.category)
-  const title = filters.q ? `Kết quả cho “${filters.q}”` : (category?.name ?? 'Tất cả sản phẩm')
+  const title = filters.couponCode ? `Sản phẩm áp dụng mã ${filters.couponCode}` : filters.q ? `Kết quả cho “${filters.q}”` : (category?.name ?? 'Tất cả sản phẩm')
 
   return (
     <main className="mx-auto max-w-7xl px-4 py-8 md:px-8 md:py-12">
       <nav aria-label="Breadcrumb" className="text-xs text-muted-foreground">
-        <ol className="flex gap-2"><li><Link href="/" className="transition hover:text-foreground">Trang chủ</Link></li><li aria-hidden="true">/</li><li className="text-foreground">{category?.name ?? (filters.q ? 'Tìm kiếm' : 'Sản phẩm')}</li></ol>
+        <ol className="flex gap-2"><li><Link href="/" className="transition hover:text-foreground">Trang chủ</Link></li><li aria-hidden="true">/</li><li className="text-foreground">{filters.couponCode ? 'Ưu đãi mùa đông' : category?.name ?? (filters.q ? 'Tìm kiếm' : 'Sản phẩm')}</li></ol>
       </nav>
       <div className="mt-5 flex flex-col gap-4 border-b border-border pb-6 md:flex-row md:items-end md:justify-between">
         <div>
-          <p className="text-xs font-medium uppercase tracking-[.18em] text-muted-foreground">MỘC Studio <span className="mx-1.5">/</span> Bộ sưu tập</p>
+          <p className="text-xs font-medium uppercase tracking-[.18em] text-muted-foreground">MỘC Studio <span className="mx-1.5">/</span> {filters.couponCode ? 'Winter edit' : 'Bộ sưu tập'}</p>
           <h1 className="mt-2 font-serif text-4xl md:text-5xl">{title}</h1>
           <p className="mt-2 text-sm text-muted-foreground">{productPage.total} sản phẩm</p>
         </div>
@@ -83,8 +86,8 @@ export default async function ProductsPage({ searchParams }: { searchParams: Sea
             </div>
           ) : (
             <div className="flex flex-col items-center gap-2 rounded-2xl border border-border bg-card py-20 text-center">
-              <p className="font-serif text-2xl">Không tìm thấy sản phẩm</p>
-              <p className="text-sm text-muted-foreground">Hãy thử bỏ bớt bộ lọc hoặc tìm với từ khóa khác.</p>
+              <p className="font-serif text-2xl">{filters.couponCode ? `Chưa có sản phẩm áp dụng mã ${filters.couponCode}` : 'Không tìm thấy sản phẩm'}</p>
+              <p className="text-sm text-muted-foreground">{filters.couponCode ? 'Mã có thể đã hết hạn, hết lượt hoặc chưa được áp dụng cho loại sản phẩm nào.' : 'Hãy thử bỏ bớt bộ lọc hoặc tìm với từ khóa khác.'}</p>
             </div>
           )}
           {productPage.totalPages > 1 && (

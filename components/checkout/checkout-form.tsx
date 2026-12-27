@@ -10,6 +10,7 @@ import { formatPrice } from '@/lib/format'
 import { calculateOrderAmounts } from '@/lib/critical-rules'
 import { cn } from '@/lib/utils'
 import { previewCoupon } from '@/app/thanh-toan/actions'
+import { StyledSelect } from '@/components/ui/styled-select'
 
 const paymentMethods = [
   { value: 'cod', label: 'Thanh toán khi nhận hàng (COD)', note: 'Trả tiền mặt khi nhận hàng' },
@@ -260,7 +261,7 @@ export function CheckoutForm({ paymentDetails, savedAddresses, shippingFee, free
       <div className="flex min-w-0 flex-col gap-6">
         <fieldset className="grid gap-4 rounded-2xl border border-border bg-card p-5 shadow-[0_10px_36px_-30px_rgba(45,39,28,.35)] sm:grid-cols-2 sm:p-7">
           <legend className="px-1 font-serif text-2xl text-foreground">Thông tin giao hàng</legend>
-          {savedAddresses.length > 0 && <div className="flex flex-col gap-1.5 sm:col-span-2"><label htmlFor="savedAddress" className="text-sm font-medium text-foreground">Chọn địa chỉ đã lưu trong tài khoản</label><select id="savedAddress" value={selectedAddressId} onChange={(event) => {
+          {savedAddresses.length > 0 && <div className="flex flex-col gap-1.5 sm:col-span-2"><label htmlFor="savedAddress" className="text-sm font-medium text-foreground">Chọn địa chỉ đã lưu trong tài khoản</label><StyledSelect id="savedAddress" value={selectedAddressId} onChange={(event) => {
             const addressId = event.target.value
             setSelectedAddressId(addressId)
             const address = savedAddresses.find((entry) => entry.id === addressId)
@@ -271,12 +272,12 @@ export function CheckoutForm({ paymentDetails, savedAddresses, shippingFee, free
             setProvinceCode('')
             setWardName(address?.ward ?? '')
             setLocationError('')
-          }} className={inputClass}><option value="">Tự nhập địa chỉ mới</option>{savedAddresses.map((address) => <option key={address.id} value={address.id}>{address.recipient_name} · {address.phone} — {address.street}, {address.ward}, {address.province}</option>)}</select></div>}
+          }} className={inputClass}><option value="">Tự nhập địa chỉ mới</option>{savedAddresses.map((address) => <option key={address.id} value={address.id}>{address.recipient_name} · {address.phone} — {address.street}, {address.ward}, {address.province}</option>)}</StyledSelect></div>}
           <Field id="fullName" label="Họ và tên" required maxLength={120} autoComplete="name" className="sm:col-span-2" value={recipientName} onChange={(event) => setRecipientName(event.target.value)} />
           <Field id="phone" label="Số điện thoại" type="tel" required autoComplete="tel" maxLength={10} minLength={10} pattern="0[0-9]{9}" inputMode="numeric" title="Số điện thoại gồm đúng 10 chữ số và bắt đầu bằng 0" value={recipientPhone} onChange={(event) => setRecipientPhone(event.target.value.replace(/\D/g, '').slice(0, 10))} onInput={(event) => { event.currentTarget.value = event.currentTarget.value.replace(/\D/g, '').slice(0, 10) }} />
           <div className="flex flex-col gap-1.5">
             <label htmlFor="province" className="text-sm font-medium text-foreground">Tỉnh / Thành phố</label>
-            <select
+            <StyledSelect
               id="province"
               name="province"
               required
@@ -297,11 +298,11 @@ export function CheckoutForm({ paymentDetails, savedAddresses, shippingFee, free
               {provinces.map((province) => (
                 <option key={province.code} value={province.name}>{province.name}</option>
               ))}
-            </select>
+            </StyledSelect>
           </div>
           <div className="flex flex-col gap-1.5">
             <label htmlFor="ward" className="text-sm font-medium text-foreground">Phường / Xã / Đặc khu</label>
-            <select
+            <StyledSelect
               id="ward"
               name="ward"
               required
@@ -318,7 +319,7 @@ export function CheckoutForm({ paymentDetails, savedAddresses, shippingFee, free
               {wards.map((ward) => (
                 <option key={ward.code} value={ward.name}>{ward.name}</option>
               ))}
-            </select>
+            </StyledSelect>
           </div>
           {locationError && <p role="alert" className="text-xs text-destructive sm:col-span-2">{locationError}</p>}
           <Field id="street" label="Số nhà, tên đường" required maxLength={255} autoComplete="street-address" value={street} onChange={(event) => setStreet(event.target.value)} />

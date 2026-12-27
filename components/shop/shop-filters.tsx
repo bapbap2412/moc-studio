@@ -36,7 +36,7 @@ export function ShopFilters({ categories, colors, sizes }: { categories: Categor
     update(key, next.join(','))
   }
 
-  const hasFilters = activeCategory || activeType || activeSizes.length || activeColors.length || activePrice
+  const hasFilters = activeCategory || activeType || activeSizes.length || activeColors.length || activePrice || searchParams.has('coupon')
 
   return (
     <aside aria-label="Bộ lọc sản phẩm" className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:sticky lg:top-28 lg:block lg:space-y-7">

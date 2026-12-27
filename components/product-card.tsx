@@ -24,11 +24,12 @@ export function ProductCard({ product, priority = false }: { product: Product; p
           />
           <div className="absolute top-3 left-3 flex flex-col gap-1.5">
             {product.isNew && (
-              <span className="bg-background px-2 py-1 text-[10px] font-medium tracking-widest uppercase">Mới</span>
+              <span className="rounded-sm bg-background/95 px-2 py-1 text-[10px] font-semibold tracking-widest uppercase shadow-sm">Mới</span>
             )}
             {discount > 0 && (
-              <span className="bg-accent px-2 py-1 text-[10px] font-medium tracking-widest text-accent-foreground uppercase">
-                -{discount}%
+              <span className="flex min-w-14 flex-col items-center rounded-xl bg-gradient-to-br from-[#d7653d] to-[#a93920] px-2.5 py-1.5 text-white shadow-lg ring-1 ring-white/80 transition-transform duration-200 group-hover:-rotate-3">
+                <span className="text-[8px] font-bold tracking-[0.16em]">GIẢM</span>
+                <span className="text-sm font-extrabold leading-tight tracking-wide">-{discount}%</span>
               </span>
             )}
           </div>

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
+import { StyledSelect } from "@/components/ui/styled-select";
 import {
   Field,
   FormActions,
@@ -30,7 +31,7 @@ function StatusFields({ order }: { order?: AdminOrder }) {
   return (
     <>
       <Field label="Trạng thái đơn" htmlFor="o-status" required hint="Đơn chưa thanh toán không thể chuyển sang đã giao.">
-        <select
+        <StyledSelect
           id="o-status"
           name="status"
           defaultValue={order?.status ?? "pending"}
@@ -41,10 +42,10 @@ function StatusFields({ order }: { order?: AdminOrder }) {
               {meta.label}
             </option>
           ))}
-        </select>
+        </StyledSelect>
       </Field>
       <Field label="Thanh toán" htmlFor="o-pay-status" required>
-        <select
+        <StyledSelect
           id="o-pay-status"
           name="payment_status"
           defaultValue={order?.payment_status ?? "unpaid"}
@@ -55,7 +56,7 @@ function StatusFields({ order }: { order?: AdminOrder }) {
               {meta.label}
             </option>
           ))}
-        </select>
+        </StyledSelect>
       </Field>
     </>
   );
@@ -220,14 +221,14 @@ export function OrderCreateForm({
       />
 
       <Field label="Khách hàng có tài khoản" htmlFor="o-user" hint="Tùy chọn — chọn để tự điền thông tin." className="sm:col-span-2">
-        <select id="o-user" name="user_id" value={userId} onChange={(e) => selectCustomer(e.target.value)} className={inputClass}>
+        <StyledSelect id="o-user" name="user_id" value={userId} onChange={(e) => selectCustomer(e.target.value)} className={inputClass}>
           <option value="">Khách vãng lai (không liên kết tài khoản)</option>
           {customers.map((c) => (
             <option key={c.id} value={c.id}>
               {c.full_name} — {c.email}
             </option>
           ))}
-        </select>
+        </StyledSelect>
       </Field>
 
       <fieldset className="flex flex-col gap-3 sm:col-span-2">
@@ -239,7 +240,7 @@ export function OrderCreateForm({
           return (
             <div key={line.key} className="flex items-start gap-2">
               <div className="flex-1">
-                <select
+                <StyledSelect
                   aria-label={`Sản phẩm dòng ${index + 1}`}
                   required
                   value={line.variantId}
@@ -252,7 +253,7 @@ export function OrderCreateForm({
                       {v.product_name} — {v.color_name}/{v.size_name} · {formatPrice(v.price)} · còn {v.stock}
                     </option>
                   ))}
-                </select>
+                </StyledSelect>
               </div>
               <input
                 type="number"
@@ -294,11 +295,11 @@ export function OrderCreateForm({
       <ContactFields values={contact} onChange={setContact} />
 
       <Field label="Phương thức thanh toán" htmlFor="o-method" required className="sm:col-span-2">
-        <select id="o-method" name="payment_method" defaultValue="cod" className={inputClass}>
+        <StyledSelect id="o-method" name="payment_method" defaultValue="cod" className={inputClass}>
           {Object.entries(PAYMENT_METHODS).map(([value, label]) => (
             <option key={value} value={value}>{label}</option>
           ))}
-        </select>
+        </StyledSelect>
       </Field>
       <StatusFields />
 

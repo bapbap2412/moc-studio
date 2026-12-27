@@ -183,6 +183,7 @@ export type ProductFilters = {
   colors?: string[]
   maxPrice?: number
   q?: string
+  couponCode?: string
   sort?: 'newest' | 'price-asc' | 'price-desc'
 }
 

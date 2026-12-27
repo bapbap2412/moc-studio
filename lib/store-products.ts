@@ -204,6 +204,17 @@ async function readStoreProductsPage(
       where.push("p.product_type = ?");
       values.push(filters.type);
     }
+    if (filters.couponCode && /^[A-Z0-9_-]{3,30}$/.test(filters.couponCode)) {
+      where.push(`EXISTS (
+        SELECT 1 FROM coupons campaign_coupon
+        WHERE campaign_coupon.code = ? AND campaign_coupon.is_active = 1
+          AND (campaign_coupon.starts_at IS NULL OR campaign_coupon.starts_at <= NOW())
+          AND (campaign_coupon.ends_at IS NULL OR campaign_coupon.ends_at >= NOW())
+          AND (campaign_coupon.usage_limit IS NULL OR campaign_coupon.used_count < campaign_coupon.usage_limit)
+          AND (campaign_coupon.product_type IS NULL OR FIND_IN_SET(p.product_type, campaign_coupon.product_type) > 0)
+      )`);
+      values.push(filters.couponCode);
+    }
     const query = filters.q?.trim().slice(0, 100);
     if (query) {
       where.push("p.name LIKE ?");
@@ -266,6 +277,11 @@ async function readStoreProductsPage(
     // production hides database connection/configuration failures as if the
     // live catalog contained these sample rows.
     if (process.env.NODE_ENV === "production") {
+      const page = Math.max(1, Math.trunc(requestedPage) || 1);
+      return { products: [], total: 0, page, pageSize, totalPages: 1, unavailable: true };
+    }
+
+    if (filters.couponCode) {
       const page = Math.max(1, Math.trunc(requestedPage) || 1);
       return { products: [], total: 0, page, pageSize, totalPages: 1, unavailable: true };
     }

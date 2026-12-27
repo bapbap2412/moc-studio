@@ -3,6 +3,7 @@ import { ShoppingBag, Package, Users, ArrowUpRight, ArrowDownRight, Plus, MoveHo
 import { AdminShell } from "@/components/admin/admin-shell";
 import pool from "@/lib/db";
 import { formatPrice } from "@/lib/format";
+import { StyledSelect } from "@/components/ui/styled-select";
 
 const statusMap: Record<
   string,
@@ -340,11 +341,11 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                   <p className="mt-1 text-xs text-neutral-500">Doanh thu t&#7915; c&#225;c &#273;&#417;n &#273;&#227; thanh to&#225;n</p>
                 </div>
                 <form action="/admin" method="get" className="flex items-center gap-2">
-                  <select name="days" defaultValue={String(chartRange)} aria-label="Kho&#7843;ng th&#7901;i gian bi&#7875;u &#273;&#7891; doanh thu" className="rounded-lg border border-[#e8e5dc] bg-white px-2 py-2 text-xs">
+                  <StyledSelect name="days" defaultValue={String(chartRange)} aria-label="Kho&#7843;ng th&#7901;i gian bi&#7875;u &#273;&#7891; doanh thu" className="rounded-lg border border-[#e8e5dc] bg-white px-2 py-2 text-xs">
                     <option value="7">7 ng&#224;y</option>
                     <option value="30">30 ng&#224;y</option>
                     <option value="90">90 ng&#224;y</option>
-                  </select>
+                  </StyledSelect>
                   <button type="submit" className="rounded-lg border border-[#e8e5dc] px-3 py-2 text-xs hover:bg-[#f5f4ef]">&#193;p d&#7909;ng</button>
                 </form>
               </div>

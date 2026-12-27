@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import Link from "next/link";
 import { Pencil, Plus, ShoppingBag, Trash2, Users } from "lucide-react";
 import { toast } from "sonner";
+import { StyledSelect } from "@/components/ui/styled-select";
 import {
   createCustomer,
   deleteCustomer,
@@ -114,11 +115,11 @@ export function CustomersManager({
             placeholder="Tìm theo tên, email, SĐT..."
           />
           <button type="submit" className="sr-only">Tìm</button>
-          <select name="orders" defaultValue={initialOrderFilter} aria-label="Lọc theo đơn hàng" className={`${inputClass} sm:w-48`}>
+          <StyledSelect name="orders" defaultValue={initialOrderFilter} aria-label="Lọc theo đơn hàng" className={`${inputClass} sm:w-48`}>
             <option value="all">Tất cả khách hàng</option>
             <option value="with">Đã đặt hàng</option>
             <option value="without">Chưa đặt hàng</option>
-          </select>
+          </StyledSelect>
           <button type="submit" className="h-11 border border-[#e8e5dc] px-4 text-sm hover:bg-white">Lọc</button>
         </form>
         <p className="text-sm text-neutral-500 sm:ml-auto">

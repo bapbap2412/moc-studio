@@ -188,9 +188,11 @@ export function SiteHeader({ freeShippingThreshold, returnDays }: { freeShipping
       </div>
 
       {searchOpen && (
-        <form onSubmit={handleSearch} className="border-t border-border px-4 py-3 md:px-8" role="search">
-          <div className="mx-auto flex max-w-2xl items-center gap-3">
-            <Search className="size-4 text-muted-foreground" aria-hidden="true" />
+        <form onSubmit={handleSearch} className="border-t border-border/70 bg-secondary/35 px-4 py-4 md:px-8" role="search">
+          <div className="mx-auto flex max-w-3xl items-center gap-3 rounded-2xl border border-border bg-background px-3 py-2 shadow-sm transition focus-within:border-accent/60 focus-within:shadow-md focus-within:ring-4 focus-within:ring-accent/10 sm:gap-4 sm:px-4">
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-secondary text-foreground/75 sm:size-10">
+              <Search className="size-[18px]" aria-hidden="true" />
+            </span>
             <label htmlFor="site-search" className="sr-only">
               Tìm kiếm sản phẩm
             </label>
@@ -200,10 +202,10 @@ export function SiteHeader({ freeShippingThreshold, returnDays }: { freeShipping
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Tìm áo sơ mi, đầm lụa, túi cói..."
-              className="h-10 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+              className="h-10 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground/75 sm:h-11 sm:text-[15px]"
             />
-            <button type="submit" className="text-sm font-medium underline underline-offset-4">
-              Tìm
+            <button type="submit" className="inline-flex h-10 shrink-0 items-center justify-center rounded-xl bg-primary px-4 text-sm font-medium text-primary-foreground shadow-sm transition hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 sm:h-11 sm:px-6">
+              Tìm kiếm
             </button>
           </div>
         </form>

@@ -164,12 +164,12 @@ async function main() {
 
     const [featureColumns] = await connection.execute<mysql.RowDataPacket[]>(
       `SELECT table_name, column_name FROM information_schema.columns
-       WHERE table_schema = ? AND ((table_name = 'users' AND column_name IN ('membership_tier','date_of_birth')) OR (table_name = 'coupons' AND column_name IN ('user_id','product_type','first_order_only')) OR (table_name = 'products' AND column_name = 'size_guide') OR (table_name = 'store_settings' AND column_name = 'warranty_policy'))`,
+       WHERE table_schema = ? AND ((table_name = 'users' AND column_name IN ('membership_tier','date_of_birth')) OR (table_name = 'coupons' AND column_name IN ('user_id','product_type','first_order_only')) OR (table_name = 'products' AND column_name = 'size_guide') OR (table_name = 'store_settings' AND column_name IN ('warranty_policy','banned_review_words')))`,
       [dbName],
     );
     const columns = new Set(featureColumns.map((row) => `${row.table_name}.${row.column_name}`));
-    const missingColumns = ["users.membership_tier", "users.date_of_birth", "coupons.user_id", "coupons.product_type", "coupons.first_order_only", "products.size_guide", "store_settings.warranty_policy"].filter((name) => !columns.has(name));
-    if (missingColumns.length) throw new Error(`Missing feature migration columns; run migrations 016–017, 020, 025, and 027: ${missingColumns.join(", ")}`);
+    const missingColumns = ["users.membership_tier", "users.date_of_birth", "coupons.user_id", "coupons.product_type", "coupons.first_order_only", "products.size_guide", "store_settings.warranty_policy", "store_settings.banned_review_words"].filter((name) => !columns.has(name));
+    if (missingColumns.length) throw new Error(`Missing feature migration columns; run migrations 016–017, 020, and 025–028: ${missingColumns.join(", ")}`);
 
     const [adultGuideRows] = await connection.execute<mysql.RowDataPacket[]>(
       `SELECT COUNT(*) AS missing FROM products p
@@ -192,9 +192,9 @@ async function main() {
     if (missingChildrenGuides) throw new Error(`${missingChildrenGuides} children's apparel product(s) have no size guide; run migration 022 or enter the guide in Admin / Products.`);
 
     const [settingRows] = await connection.execute<mysql.RowDataPacket[]>(
-      "SELECT tagline, store_address, return_policy, warranty_policy FROM store_settings WHERE id = 1 LIMIT 1",
+      "SELECT tagline, store_address, return_policy, warranty_policy, banned_review_words FROM store_settings WHERE id = 1 LIMIT 1",
     );
-    const damagedText = settingRows[0] && [settingRows[0].tagline, settingRows[0].store_address, settingRows[0].return_policy, settingRows[0].warranty_policy]
+    const damagedText = settingRows[0] && [settingRows[0].tagline, settingRows[0].store_address, settingRows[0].return_policy, settingRows[0].warranty_policy, settingRows[0].banned_review_words]
       .some((value) => String(value).includes("\uFFFD") || (String(value).match(/[A-Za-zÀ-ỹ]\?{1,2}[A-Za-zÀ-ỹ]/gu)?.length ?? 0) >= 2);
     if (damagedText) throw new Error("Store settings contain damaged Vietnamese text; apply migration 018_repair_store_settings_text.sql.");
 

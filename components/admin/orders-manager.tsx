@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import Link from "next/link";
 import { Eye, Plus, ShoppingBag, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+import { StyledSelect } from "@/components/ui/styled-select";
 import {
   createOrder,
   deleteOrder,
@@ -117,14 +118,14 @@ export function OrdersManager({
       <section className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center">
         <form action="/admin/don-hang" method="get" className="flex w-full flex-wrap gap-2">
           <SearchInput name="q" value={query} onChange={setQuery} placeholder="Tìm mã đơn, tên, SĐT, email..." />
-          <select name="status" defaultValue={initialStatus} aria-label="Lọc theo trạng thái đơn" className={`${inputClass} sm:w-44`}>
+          <StyledSelect name="status" defaultValue={initialStatus} aria-label="Lọc theo trạng thái đơn" className={`${inputClass} sm:w-44`}>
             <option value="all">Tất cả trạng thái</option>
             {Object.entries(ORDER_STATUSES).map(([value, meta]) => <option key={value} value={value}>{meta.label}</option>)}
-          </select>
-          <select name="payment" defaultValue={initialPayment} aria-label="Lọc theo thanh toán" className={`${inputClass} sm:w-48`}>
+          </StyledSelect>
+          <StyledSelect name="payment" defaultValue={initialPayment} aria-label="Lọc theo thanh toán" className={`${inputClass} sm:w-48`}>
             <option value="all">Mọi thanh toán</option>
             {Object.entries(PAYMENT_STATUSES).map(([value, meta]) => <option key={value} value={value}>{meta.label}</option>)}
-          </select>
+          </StyledSelect>
           <button type="submit" className="h-11 border border-[#e8e5dc] px-4 text-sm hover:bg-white">Lọc</button>
         </form>
         <p className="text-sm text-neutral-500 sm:ml-auto">

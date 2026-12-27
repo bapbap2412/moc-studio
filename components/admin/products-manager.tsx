@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import Link from "next/link";
 import { ImagePlus, Package, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+import { StyledSelect } from "@/components/ui/styled-select";
 import {
   createProduct,
   deleteProduct,
@@ -142,7 +143,7 @@ export function ProductsManager({
           />
           <button type="submit" className="sr-only">Tìm</button>
         </form>
-        <select
+        <StyledSelect
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
           aria-label="Lọc theo trạng thái"
@@ -154,8 +155,8 @@ export function ProductsManager({
               {meta.label}
             </option>
           ))}
-        </select>
-        <select
+        </StyledSelect>
+        <StyledSelect
           value={categoryFilter}
           onChange={(e) => setCategoryFilter(e.target.value)}
           aria-label="Lọc theo danh mục"
@@ -167,8 +168,8 @@ export function ProductsManager({
               {c.name}
             </option>
           ))}
-        </select>
-        <select
+        </StyledSelect>
+        <StyledSelect
           value={typeFilter}
           onChange={(e) => setTypeFilter(e.target.value)}
           aria-label="Lọc theo loại sản phẩm"
@@ -178,7 +179,7 @@ export function ProductsManager({
           {Object.entries(PRODUCT_TYPES).map(([value, label]) => (
             <option key={value} value={value}>{label}</option>
           ))}
-        </select>
+        </StyledSelect>
         <p className="text-sm text-neutral-500 sm:ml-auto">
           Hiển thị {filtered.length} trên trang · {totalProducts} kết quả
         </p>
@@ -762,7 +763,7 @@ function ProductForm({
       </Field>
 
       <Field label="Danh mục" htmlFor="p-category" required>
-        <select
+        <StyledSelect
           id="p-category"
           name="category_id"
           required
@@ -777,11 +778,11 @@ function ProductForm({
               {c.name}
             </option>
           ))}
-        </select>
+        </StyledSelect>
       </Field>
 
       <Field label="Loại sản phẩm" htmlFor="p-type" required>
-        <select
+        <StyledSelect
           id="p-type"
           name="product_type"
           required
@@ -791,11 +792,11 @@ function ProductForm({
           {Object.entries(PRODUCT_TYPES).map(([value, label]) => (
             <option key={value} value={value}>{label}</option>
           ))}
-        </select>
+        </StyledSelect>
       </Field>
 
       <Field label="Giới tính" htmlFor="p-gender" required>
-        <select
+        <StyledSelect
           id="p-gender"
           name="gender"
           defaultValue={product?.gender ?? "unisex"}
@@ -806,7 +807,7 @@ function ProductForm({
               {label}
             </option>
           ))}
-        </select>
+        </StyledSelect>
       </Field>
 
       <Field label="Giá gốc (VND)" htmlFor="p-base" required>
@@ -838,7 +839,7 @@ function ProductForm({
       </Field>
 
       <Field label="Trạng thái" htmlFor="p-status" required>
-        <select
+        <StyledSelect
           id="p-status"
           name="status"
           defaultValue={product?.status ?? "draft"}
@@ -849,7 +850,7 @@ function ProductForm({
               {meta.label}
             </option>
           ))}
-        </select>
+        </StyledSelect>
       </Field>
 
       <fieldset className="flex flex-col gap-2">

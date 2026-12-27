@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { saveCoupon, setCouponActive } from "@/app/admin/ma-giam-gia/actions";
 import { Field, FormActions, Modal, SearchInput, inputClass, primaryButtonClass } from "@/components/admin/admin-ui";
 import { formatPrice } from "@/lib/format";
+import { StyledSelect } from "@/components/ui/styled-select";
 import { PRODUCT_TYPES } from "@/lib/product-types";
 
 export type AdminCoupon = {
@@ -30,6 +31,7 @@ function localDate(value: string | null) {
 export function CouponsManager({ coupons, total, currentPage, pageSize, initialQuery }: { coupons: AdminCoupon[]; total: number; currentPage: number; pageSize: number; initialQuery: string }) {
   const [query, setQuery] = useState(initialQuery);
   const [editing, setEditing] = useState<AdminCoupon | null>(null);
+  const [selectedProductTypes, setSelectedProductTypes] = useState<string[]>([]);
   const [formOpen, setFormOpen] = useState(false);
   const [pending, startTransition] = useTransition();
   const pageCount = Math.max(1, Math.ceil(total / pageSize));
@@ -65,7 +67,7 @@ export function CouponsManager({ coupons, total, currentPage, pageSize, initialQ
           <h1 className="font-serif text-3xl md:text-4xl">Mã giảm giá</h1>
         <p className="mt-2 text-sm text-neutral-500">{total} mã · không xóa mã để giữ lịch sử đơn hàng.</p>
         </div>
-        <button type="button" className={primaryButtonClass} onClick={() => { setEditing(null); setFormOpen(true); }}>
+        <button type="button" className={primaryButtonClass} onClick={() => { setEditing(null); setSelectedProductTypes([]); setFormOpen(true); }}>
           <Plus size={17} /> Tạo mã
         </button>
       </section>
@@ -97,7 +99,7 @@ export function CouponsManager({ coupons, total, currentPage, pageSize, initialQ
               <tbody className="divide-y divide-[#eeeae2]">
                 {coupons.map((coupon) => (
                   <tr key={coupon.id}>
-                    <td className="px-5 py-4 text-neutral-600">{coupon.product_type ? PRODUCT_TYPES[coupon.product_type as keyof typeof PRODUCT_TYPES] ?? coupon.product_type : "Tất cả sản phẩm"}</td>
+                    <td className="px-5 py-4 text-neutral-600">{coupon.product_type ? coupon.product_type.split(",").map((type) => PRODUCT_TYPES[type as keyof typeof PRODUCT_TYPES] ?? type).join(", ") : "Tất cả sản phẩm"}</td>
                     <td className="px-5 py-4 font-semibold">{coupon.code}</td>
                     <td className="px-5 py-4">{coupon.discount_type === "percent" ? `${coupon.value}%${coupon.max_discount ? ` · tối đa ${formatPrice(coupon.max_discount)}` : ""}` : formatPrice(coupon.value)}</td>
                     <td className="px-5 py-4 text-neutral-600">Đơn từ {formatPrice(coupon.min_order_amount)}</td>
@@ -106,7 +108,7 @@ export function CouponsManager({ coupons, total, currentPage, pageSize, initialQ
                     <td className="px-5 py-4"><span className={`rounded-full px-2.5 py-1 text-xs ${coupon.is_active ? "bg-green-50 text-green-700" : "bg-neutral-100 text-neutral-600"}`}>{coupon.is_active ? "Đang bật" : "Đã tắt"}</span></td>
                     <td className="px-5 py-4">
                       <div className="flex justify-end gap-2">
-                        <button type="button" disabled={pending} onClick={() => { setEditing(coupon); setFormOpen(true); }} className="rounded-lg border border-[#e8e5dc] p-2 hover:bg-[#f5f4ef]" aria-label={`Sửa mã ${coupon.code}`}><Pencil size={15} /></button>
+                        <button type="button" disabled={pending} onClick={() => { setEditing(coupon); setSelectedProductTypes(coupon.product_type ? coupon.product_type.split(",").filter((type) => type in PRODUCT_TYPES) : []); setFormOpen(true); }} className="rounded-lg border border-[#e8e5dc] p-2 hover:bg-[#f5f4ef]" aria-label={`Sửa mã ${coupon.code}`}><Pencil size={15} /></button>
                         <button type="button" disabled={pending} onClick={() => toggle(coupon)} className="rounded-lg border border-[#e8e5dc] px-3 py-2 text-xs hover:bg-[#f5f4ef]">{coupon.is_active ? "Tắt" : "Bật"}</button>
                       </div>
                     </td>
@@ -128,20 +130,28 @@ export function CouponsManager({ coupons, total, currentPage, pageSize, initialQ
       <Modal open={formOpen} onClose={() => !pending && setFormOpen(false)} title={editing ? `Sửa mã ${editing.code}` : "Tạo mã giảm giá"}>
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Áp dụng cho sản phẩm" htmlFor="coupon-product-type" hint="Để trống để áp dụng cho toàn bộ sản phẩm.">
-              <select id="coupon-product-type" name="product_type" defaultValue={editing?.product_type ?? ""} className={inputClass}>
-                <option value="">Tất cả sản phẩm</option>
-                {Object.entries(PRODUCT_TYPES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-              </select>
+            <Field label="Áp dụng cho sản phẩm" htmlFor="coupon-product-type-all" hint="Chọn một hoặc nhiều loại. Chọn tất cả để áp dụng toàn bộ sản phẩm." className="sm:col-span-2">
+              <div className="max-h-52 overflow-y-auto rounded-lg border border-[#e8e5dc] p-3">
+                <label className="flex cursor-pointer items-center gap-2 border-b border-[#eeeae2] pb-2 text-sm font-medium">
+                  <input id="coupon-product-type-all" type="checkbox" checked={selectedProductTypes.length === 0} onChange={() => setSelectedProductTypes([])} />
+                  Tất cả sản phẩm
+                </label>
+                <div className="grid gap-2 pt-3 sm:grid-cols-2">
+                  {Object.entries(PRODUCT_TYPES).map(([value, label]) => <label key={value} className="flex cursor-pointer items-center gap-2 text-sm text-neutral-700">
+                    <input type="checkbox" name="product_type" value={value} checked={selectedProductTypes.includes(value)} onChange={() => setSelectedProductTypes((current) => current.includes(value) ? current.filter((type) => type !== value) : [...current, value])} />
+                    {label}
+                  </label>)}
+                </div>
+              </div>
             </Field>
             <Field label="Mã giảm giá" htmlFor="coupon-code" required hint="3–30 ký tự A-Z, số, _ hoặc -.">
               <input id="coupon-code" name="code" required minLength={3} maxLength={30} defaultValue={editing?.code} onChange={(event) => { event.currentTarget.value = event.currentTarget.value.toUpperCase(); }} className={inputClass} />
             </Field>
             <Field label="Loại giảm" htmlFor="coupon-type" required>
-              <select id="coupon-type" name="discount_type" defaultValue={editing?.discount_type ?? "percent"} className={inputClass}>
+              <StyledSelect id="coupon-type" name="discount_type" defaultValue={editing?.discount_type ?? "percent"} className={inputClass}>
                 <option value="percent">Phần trăm</option>
                 <option value="fixed">Số tiền cố định</option>
-              </select>
+              </StyledSelect>
             </Field>
             <Field label="Giá trị giảm" htmlFor="coupon-value" required>
               <input id="coupon-value" name="value" type="number" min={1} max={1_000_000_000} required defaultValue={editing?.value} className={inputClass} />

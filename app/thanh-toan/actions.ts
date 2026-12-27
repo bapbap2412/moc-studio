@@ -71,8 +71,9 @@ async function findValidCoupon(query: (sql: string, values: unknown[]) => Promis
   if (subtotal < Number(coupon.min_order_amount)) {
     return { coupon: null, message: `Đơn hàng cần đạt ${Number(coupon.min_order_amount).toLocaleString("vi-VN")}đ để dùng mã này.` };
   }
-  const eligibleSubtotal = coupon.product_type
-    ? lines.filter((line) => line.productType === coupon.product_type).reduce((sum, line) => sum + line.lineSubtotal, 0)
+  const eligibleTypes = coupon.product_type ? coupon.product_type.split(",").filter(Boolean) : null;
+  const eligibleSubtotal = eligibleTypes
+    ? lines.filter((line) => eligibleTypes.includes(line.productType)).reduce((sum, line) => sum + line.lineSubtotal, 0)
     : subtotal;
   if (eligibleSubtotal <= 0) return { coupon: null, message: "Mã này không áp dụng cho sản phẩm trong giỏ hàng." };
   const discount = getCouponDiscount(coupon, eligibleSubtotal);
@@ -109,7 +110,7 @@ export async function previewCoupon(codeInput: string, cartItems: { variantId: s
     value: Number(coupon.value),
     maxDiscount: coupon.max_discount === null ? null : Number(coupon.max_discount),
     productType: coupon.product_type,
-    productLabel: coupon.product_type ? PRODUCT_TYPES[coupon.product_type as keyof typeof PRODUCT_TYPES] ?? coupon.product_type : null,
+    productLabel: coupon.product_type ? coupon.product_type.split(",").map((type) => PRODUCT_TYPES[type as keyof typeof PRODUCT_TYPES] ?? type).join(", ") : null,
     firstOrderOnly: Number(coupon.first_order_only) === 1,
   };
 }

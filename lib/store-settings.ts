@@ -13,6 +13,7 @@ export type StoreSettings = {
   returnDays: number;
   returnPolicy: string;
   warrantyPolicy: string;
+  bannedReviewWords: string;
 };
 
 export const DEFAULT_STORE_SETTINGS: StoreSettings = {
@@ -24,12 +25,13 @@ export const DEFAULT_STORE_SETTINGS: StoreSettings = {
   returnDays: 30,
   returnPolicy: "Khách hàng được hỗ trợ đổi trả trong vòng 30 ngày. Đổi size hoặc trả hàng theo điều kiện áp dụng của cửa hàng.",
   warrantyPolicy: "Chính sách bảo hành chưa được cập nhật. Vui lòng liên hệ cửa hàng để được tư vấn.",
+  bannedReviewWords: "",
 };
 
 async function readStoreSettings(): Promise<StoreSettings> {
   try {
     const [rows] = await pool.query<RowDataPacket[]>(
-      "SELECT tagline, hotline, store_address, shipping_fee, free_shipping_threshold, return_days, return_policy, warranty_policy FROM store_settings WHERE id=1 LIMIT 1",
+      "SELECT tagline, hotline, store_address, shipping_fee, free_shipping_threshold, return_days, return_policy, warranty_policy, banned_review_words FROM store_settings WHERE id=1 LIMIT 1",
     );
     const row = rows[0];
     if (!row) return DEFAULT_STORE_SETTINGS;
@@ -42,6 +44,7 @@ async function readStoreSettings(): Promise<StoreSettings> {
       returnDays: Number(row.return_days),
       returnPolicy: readTextSetting(row.return_policy, DEFAULT_STORE_SETTINGS.returnPolicy),
       warrantyPolicy: readTextSetting(row.warranty_policy, DEFAULT_STORE_SETTINGS.warrantyPolicy),
+      bannedReviewWords: readTextSetting(row.banned_review_words, DEFAULT_STORE_SETTINGS.bannedReviewWords),
     };
   } catch (error) {
     if (dbErrorCode(error) === "ER_NO_SUCH_TABLE") return DEFAULT_STORE_SETTINGS;

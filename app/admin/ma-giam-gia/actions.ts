@@ -30,8 +30,8 @@ function parseCoupon(formData: FormData): { data: CouponInput } | { error: strin
   const startsRaw = readText(formData, "starts_at");
   const endsRaw = readText(formData, "ends_at");
   const isActive = formData.get("is_active") === "1" ? 1 : 0;
-  const productTypeRaw = readText(formData, "product_type");
-  const productType = productTypeRaw || null;
+  const selectedTypes = [...new Set(formData.getAll("product_type").filter((value): value is string => typeof value === "string").map((value) => value.trim()).filter(Boolean))];
+  const productType = selectedTypes.length ? selectedTypes.join(",") : null;
 
   if (!/^[A-Z0-9_-]{3,30}$/.test(code)) {
     return { error: "Mã giảm giá cần có 3–30 ký tự A-Z, số, gạch ngang hoặc gạch dưới." };
@@ -39,7 +39,7 @@ function parseCoupon(formData: FormData): { data: CouponInput } | { error: strin
   if (discountType !== "percent" && discountType !== "fixed") {
     return { error: "Loại giảm giá không hợp lệ." };
   }
-  if (productType !== null && !(productType in PRODUCT_TYPES)) {
+  if (selectedTypes.some((type) => !(type in PRODUCT_TYPES))) {
     return { error: "Loại sản phẩm áp dụng không hợp lệ." };
   }
   if (!Number.isSafeInteger(value) || value < 1 || value > 1_000_000_000 || (discountType === "percent" && value > 100)) {

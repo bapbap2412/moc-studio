@@ -5,6 +5,7 @@ import { Pencil, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { saveCatalogItem } from "@/app/admin/danh-muc/actions";
 import { Field, FormActions, Modal, inputClass, primaryButtonClass } from "@/components/admin/admin-ui";
+import { StyledSelect } from "@/components/ui/styled-select";
 
 type Category = { id: number; name: string; slug: string; description: string | null; image_url: string | null; sort_order: number; parent_id: number | null };
 type Color = { id: number; name: string; hex_code: string };
@@ -67,10 +68,10 @@ export function CatalogManager({ categories, colors, sizes }: { categories: Cate
               <input id="catalog-slug" name="slug" maxLength={120} defaultValue={(editing as Category | null)?.slug} className={inputClass} />
             </Field>
             <Field label="Danh mục cha" htmlFor="catalog-parent">
-              <select id="catalog-parent" name="parent_id" defaultValue={(editing as Category | null)?.parent_id ?? ""} className={inputClass}>
+              <StyledSelect id="catalog-parent" name="parent_id" defaultValue={(editing as Category | null)?.parent_id ?? ""} className={inputClass}>
                 <option value="">Không có</option>
                 {categories.filter((item) => item.id !== editing?.id).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-              </select>
+              </StyledSelect>
             </Field>
             <Field label="Đường dẫn ảnh" htmlFor="catalog-image">
               <input id="catalog-image" name="image_url" maxLength={1000} defaultValue={(editing as Category | null)?.image_url ?? ""} className={inputClass} />

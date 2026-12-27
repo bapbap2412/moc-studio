@@ -62,7 +62,6 @@ export default async function ProductPage({ params }: { params: Params }) {
 
       <ProductDetails
         product={product}
-        categoryImageUrl={category?.imageUrl}
         shippingFee={settings.shippingFee}
         freeShippingThreshold={settings.freeShippingThreshold}
         returnDays={settings.returnDays}
