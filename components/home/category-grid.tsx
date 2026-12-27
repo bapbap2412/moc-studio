@@ -1,6 +1,8 @@
 import Image from 'next/image'
 import Link from 'next/link'
+import { ArrowRight } from 'lucide-react'
 import { getStoreCatalog } from '@/lib/store-products'
+import { sectionLinkClass } from '@/components/home/section-link'
 
 export async function CategoryGrid() {
   const { categories } = await getStoreCatalog()
@@ -10,8 +12,9 @@ export async function CategoryGrid() {
         <h2 id="categories-heading" className="font-serif text-3xl md:text-4xl">
           Mua theo danh mục
         </h2>
-        <Link href="/san-pham" className="text-sm underline underline-offset-4 hover:text-accent">
+        <Link href="/san-pham" className={sectionLinkClass}>
           Xem tất cả
+          <ArrowRight aria-hidden="true" className="size-4 transition-transform duration-200 group-hover:translate-x-1" />
         </Link>
       </div>
       <ul className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import Link from "next/link";
-import { Eye, Plus, ShoppingBag, Trash2 } from "lucide-react";
+import { Eye, Filter, Plus, ShoppingBag, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { StyledSelect } from "@/components/ui/styled-select";
 import {
@@ -13,6 +13,7 @@ import {
 import {
   Badge,
   ConfirmDialog,
+  filterButtonClass,
   Modal,
   SearchInput,
   iconButtonClass,
@@ -126,7 +127,7 @@ export function OrdersManager({
             <option value="all">Mọi thanh toán</option>
             {Object.entries(PAYMENT_STATUSES).map(([value, meta]) => <option key={value} value={value}>{meta.label}</option>)}
           </StyledSelect>
-          <button type="submit" className="h-11 border border-[#e8e5dc] px-4 text-sm hover:bg-white">Lọc</button>
+          <button type="submit" className={filterButtonClass}><Filter size={15} aria-hidden="true" />Lọc</button>
         </form>
         <p className="text-sm text-neutral-500 sm:ml-auto">
           Hiển thị {filtered.length} đơn trên trang · {totalOrders} kết quả

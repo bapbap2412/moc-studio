@@ -45,7 +45,7 @@ export default async function RootLayout({
         <CartProvider>
           <div className="flex min-h-dvh flex-col">
             <SiteHeader freeShippingThreshold={settings.freeShippingThreshold} returnDays={settings.returnDays} />
-            <main className="flex-1">{children}</main>
+            <main className="min-w-0 flex-1">{children}</main>
             <SiteFooter tagline={settings.tagline} storeAddress={settings.storeAddress} hotline={settings.hotline} />
           </div>
         </CartProvider>

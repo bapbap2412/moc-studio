@@ -1,7 +1,7 @@
 'use client'
 
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
-import { ChevronRight, LayoutGrid } from 'lucide-react'
+import { ChevronDown, ChevronRight, LayoutGrid } from 'lucide-react'
 import { PRODUCT_TYPES, type Category, type Color, type Size } from '@/lib/data'
 import { cn } from '@/lib/utils'
 
@@ -11,6 +11,23 @@ const priceOptions = [
   { value: '1000000', label: 'Dưới 1.000.000₫' },
   { value: '1500000', label: 'Dưới 1.500.000₫' },
 ]
+
+function FilterSection({ title, activeCount = 0, children }: { title: string; activeCount?: number; children: React.ReactNode }) {
+  return (
+    <details className="group overflow-hidden rounded-xl border border-border/80 bg-card/65 px-3.5 shadow-[0_4px_18px_-16px_rgba(45,39,28,.35)] transition-colors open:bg-card sm:px-4">
+      <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 py-2 text-[11px] font-semibold tracking-[.15em] text-foreground uppercase transition-colors hover:text-primary marker:hidden [&::-webkit-details-marker]:hidden">
+        <span className="flex min-w-0 items-center gap-2.5">
+          {title}
+          {activeCount > 0 && <span className="inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-[10px] tracking-normal text-primary ring-1 ring-primary/15">{activeCount}</span>}
+        </span>
+        <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-secondary/70 text-muted-foreground transition-colors group-hover:bg-secondary group-open:text-primary">
+          <ChevronDown aria-hidden="true" className="size-4 transition-transform duration-200 group-open:rotate-180" />
+        </span>
+      </summary>
+      <div className="max-h-60 overflow-y-auto pb-3 pr-1 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">{children}</div>
+    </details>
+  )
+}
 
 export function ShopFilters({ categories, colors, sizes }: { categories: Category[]; colors: Color[]; sizes: Size[] }) {
   const router = useRouter()
@@ -39,7 +56,7 @@ export function ShopFilters({ categories, colors, sizes }: { categories: Categor
   const hasFilters = activeCategory || activeType || activeSizes.length || activeColors.length || activePrice || searchParams.has('coupon')
 
   return (
-    <aside aria-label="Bộ lọc sản phẩm" className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:sticky lg:top-28 lg:block lg:space-y-7">
+    <aside aria-label="Bộ lọc sản phẩm" className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:sticky lg:top-28 lg:block lg:space-y-3">
       <fieldset className="rounded-2xl border border-border bg-card p-3.5 shadow-[0_8px_30px_-28px_rgba(45,39,28,.4)] sm:p-4 lg:p-5">
         <legend className="px-1 text-[11px] font-semibold uppercase tracking-[.17em] text-muted-foreground">Danh mục</legend>
         <ul className="mt-1 grid grid-cols-2 gap-1 sm:grid-cols-3 lg:grid-cols-1">
@@ -79,9 +96,8 @@ export function ShopFilters({ categories, colors, sizes }: { categories: Categor
         </ul>
       </fieldset>
 
-      <fieldset className="border-b border-border pb-5 lg:pb-6">
-        <legend className="text-xs font-medium tracking-[.16em] uppercase">Loại sản phẩm</legend>
-        <div className="mt-4 flex flex-wrap gap-2">
+      <FilterSection title="Loại sản phẩm" activeCount={activeType ? 1 : 0}>
+        <div className="flex flex-wrap gap-2">
           {Object.entries(PRODUCT_TYPES).map(([value, label]) => {
             const active = activeType === value
             return (
@@ -91,7 +107,7 @@ export function ShopFilters({ categories, colors, sizes }: { categories: Categor
                 aria-pressed={active}
                 onClick={() => update('type', active ? '' : value)}
                 className={cn(
-                  'h-9 rounded-md border px-3 text-xs transition-colors',
+                  'h-9 rounded-full border px-3.5 text-xs transition-colors',
                   active ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card hover:border-primary',
                 )}
               >
@@ -100,11 +116,10 @@ export function ShopFilters({ categories, colors, sizes }: { categories: Categor
             )
           })}
         </div>
-      </fieldset>
+      </FilterSection>
 
-      <fieldset className="border-b border-border pb-5 lg:pb-6">
-        <legend className="text-xs font-medium tracking-[.16em] uppercase">Kích cỡ</legend>
-        <div className="mt-4 flex flex-wrap gap-2">
+      <FilterSection title="Kích cỡ" activeCount={activeSizes.length}>
+        <div className="flex flex-wrap gap-2">
           {sizes.map((s) => {
             const active = activeSizes.includes(s.name)
             return (
@@ -114,7 +129,7 @@ export function ShopFilters({ categories, colors, sizes }: { categories: Categor
                 aria-pressed={active}
                 onClick={() => toggle('sizes', activeSizes, s.name)}
                 className={cn(
-                  'h-9 min-w-10 rounded-md border px-3 text-xs transition-colors',
+                  'h-9 min-w-10 rounded-full border px-3 text-xs transition-colors',
                   active ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card hover:border-primary',
                 )}
               >
@@ -123,11 +138,10 @@ export function ShopFilters({ categories, colors, sizes }: { categories: Categor
             )
           })}
         </div>
-      </fieldset>
+      </FilterSection>
 
-      <fieldset className="border-b border-border pb-5 lg:pb-6">
-        <legend className="text-xs font-medium tracking-[.16em] uppercase">Màu sắc</legend>
-        <div className="mt-4 flex flex-wrap gap-2.5">
+      <FilterSection title="Màu sắc" activeCount={activeColors.length}>
+        <div className="flex flex-wrap gap-2.5">
           {colors.map((c) => {
             const active = activeColors.includes(c.name)
             return (
@@ -147,11 +161,10 @@ export function ShopFilters({ categories, colors, sizes }: { categories: Categor
             )
           })}
         </div>
-      </fieldset>
+      </FilterSection>
 
-      <fieldset className="border-b border-border pb-5 lg:pb-6">
-        <legend className="text-xs font-medium tracking-[.16em] uppercase">Mức giá</legend>
-        <div className="mt-4 flex flex-col gap-2.5">
+      <FilterSection title="Mức giá" activeCount={activePrice ? 1 : 0}>
+        <div className="flex flex-col gap-2.5">
           {priceOptions.map((opt) => (
             <label key={opt.value} className="flex cursor-pointer items-center gap-2.5 text-sm">
               <input
@@ -166,7 +179,7 @@ export function ShopFilters({ categories, colors, sizes }: { categories: Categor
             </label>
           ))}
         </div>
-      </fieldset>
+      </FilterSection>
 
       {hasFilters ? (
         <button

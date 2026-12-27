@@ -1,6 +1,8 @@
 import Link from 'next/link'
+import { ArrowRight } from 'lucide-react'
 import { ProductCard } from '@/components/product-card'
 import type { Product } from '@/lib/data'
+import { sectionLinkClass } from '@/components/home/section-link'
 
 export function FeaturedProducts({
   title,
@@ -23,8 +25,9 @@ export function FeaturedProducts({
             {title}
           </h2>
         </div>
-        <Link href={href} className="text-sm underline underline-offset-4 hover:text-accent">
+        <Link href={href} className={sectionLinkClass}>
           Xem thêm
+          <ArrowRight aria-hidden="true" className="size-4 transition-transform duration-200 group-hover:translate-x-1" />
         </Link>
       </div>
       <div className="mt-8 grid grid-cols-2 gap-x-4 gap-y-10 lg:grid-cols-4">

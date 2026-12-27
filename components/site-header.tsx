@@ -65,11 +65,11 @@ export function SiteHeader({ freeShippingThreshold, returnDays }: { freeShipping
         <Truck size={14} className="hidden shrink-0 sm:block" aria-hidden="true" />
         <p>Miễn phí giao hàng cho đơn từ {new Intl.NumberFormat('vi-VN').format(freeShippingThreshold)}₫ <span className="mx-1 opacity-60">·</span> Đổi trả trong {returnDays} ngày</p>
       </div>
-      <div className="mx-auto grid h-[70px] max-w-[1440px] grid-cols-[1fr_auto_1fr] items-center gap-2 px-4 sm:px-6 lg:px-8">
-        <div className="flex min-w-0 items-center gap-3 xl:gap-6">
+      <div className="mx-auto grid h-16 max-w-[1440px] grid-cols-[auto_1fr_auto] items-center gap-1 px-3 sm:h-[70px] sm:grid-cols-[1fr_auto_1fr] sm:gap-2 sm:px-6 lg:px-8">
+        <div className="flex min-w-0 items-center gap-1 sm:gap-3 xl:gap-6">
           <button
             type="button"
-            className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-transparent transition hover:border-border hover:bg-card xl:hidden"
+            className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-transparent transition hover:border-border hover:bg-card sm:size-10 xl:hidden"
             onClick={() => setMenuOpen((o) => !o)}
             aria-label={menuOpen ? 'Đóng menu' : 'Mở menu'}
             aria-expanded={menuOpen}
@@ -148,15 +148,15 @@ export function SiteHeader({ freeShippingThreshold, returnDays }: { freeShipping
           </nav>
         </div>
 
-        <Link href="/" className="justify-self-center rounded-lg px-2 font-serif text-[25px] tracking-[0.22em] transition-opacity hover:opacity-75 sm:text-[27px]" aria-label="MỘC Studio — Trang chủ">
+        <Link href="/" className="justify-self-center whitespace-nowrap rounded-lg px-1 font-serif text-[23px] tracking-[0.18em] transition-opacity hover:opacity-75 sm:px-2 sm:text-[27px] sm:tracking-[0.22em]" aria-label="MỘC Studio — Trang chủ">
           MỘC
         </Link>
 
-        <div className="flex min-w-0 items-center justify-end gap-0.5 sm:gap-1">
+        <div className="flex min-w-0 items-center justify-end gap-0 sm:gap-1">
           <button
             type="button"
             onClick={() => setSearchOpen((o) => !o)}
-            className="flex size-10 items-center justify-center rounded-xl border border-transparent transition hover:border-border hover:bg-card"
+            className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-transparent transition hover:border-border hover:bg-card sm:size-10"
             aria-label="Tìm kiếm"
             aria-expanded={searchOpen}
           >
@@ -166,7 +166,7 @@ export function SiteHeader({ freeShippingThreshold, returnDays }: { freeShipping
           <button
             type="button"
             onClick={toggleTheme}
-            className="flex size-10 items-center justify-center rounded-xl border border-transparent transition hover:border-border hover:bg-card"
+            className="hidden size-10 shrink-0 items-center justify-center rounded-xl border border-transparent transition hover:border-border hover:bg-card sm:flex"
             aria-label={theme === 'dark' ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'}
             title={theme === 'dark' ? 'Giao diện sáng' : 'Giao diện tối'}
           >
@@ -174,7 +174,7 @@ export function SiteHeader({ freeShippingThreshold, returnDays }: { freeShipping
           </button>
           <Link
             href="/gio-hang"
-            className="relative flex size-10 items-center justify-center rounded-xl border border-transparent transition hover:border-border hover:bg-card"
+            className="relative flex size-9 shrink-0 items-center justify-center rounded-xl border border-transparent transition hover:border-border hover:bg-card sm:size-10"
             aria-label={`Giỏ hàng, ${count} sản phẩm`}
           >
             <ShoppingBag className="size-5" />

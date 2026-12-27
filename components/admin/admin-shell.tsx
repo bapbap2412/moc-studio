@@ -46,7 +46,7 @@ export function AdminShell({
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   return (
-    <div className="flex min-h-screen bg-[#f7f6f2] text-[#4b5735]">
+    <div className="flex h-[calc(100dvh-103px)] min-h-0 overflow-hidden rounded-2xl bg-[#f7f6f2] text-[#4b5735] shadow-sm">
       {mobileMenuOpen && (
         <>
           <button
@@ -81,7 +81,7 @@ export function AdminShell({
                       key={item.href}
                       href={item.href}
                       onClick={() => setMobileMenuOpen(false)}
-                      className={`flex items-center gap-3 rounded-lg px-3 py-3 text-sm transition ${active ? "bg-[#4b5735] text-white" : "text-neutral-600 hover:bg-[#f5f4ef]"}`}
+                      className={`flex items-center gap-3 rounded-xl px-3 py-3 text-sm transition ${active ? "bg-[#4b5735] text-white" : "text-neutral-600 hover:bg-[#f5f4ef]"}`}
                     >
                       <Icon size={18} strokeWidth={1.7} />
                       {item.label}
@@ -93,7 +93,7 @@ export function AdminShell({
           </aside>
         </>
       )}
-      <aside className={`hidden min-h-screen shrink-0 flex-col border-r border-[#e8e5dc] bg-white transition-[width] duration-200 lg:flex ${sidebarExpanded ? "w-64" : "w-20"}`}>
+      <aside className={`my-2 ml-2 hidden h-[calc(100%-1rem)] min-h-0 shrink-0 flex-col overflow-y-auto rounded-2xl border border-[#e8e5dc] bg-white shadow-sm transition-[width] duration-200 lg:flex ${sidebarExpanded ? "w-64" : "w-20"}`}>
         <div className={`flex h-20 border-b border-[#eeeae2] ${sidebarExpanded ? "items-center justify-between px-7" : "flex-col items-center justify-center gap-1 px-2"}`}>
           <div className={sidebarExpanded ? "" : "text-center"}>
             <h1 className="font-serif text-2xl tracking-[0.2em]">MỘC</h1>
@@ -128,7 +128,7 @@ export function AdminShell({
                   key={item.label}
                   href={item.href}
                   title={!sidebarExpanded ? item.label : undefined}
-                  className={`flex items-center rounded-lg py-3 text-sm transition ${sidebarExpanded ? "gap-3 px-3" : "justify-center px-0"} ${
+                    className={`flex items-center rounded-xl py-3 text-sm transition ${sidebarExpanded ? "gap-3 px-3" : "justify-center px-0"} ${
                     active
                       ? "bg-[#4b5735] text-white"
                       : "text-neutral-600 hover:bg-[#f5f4ef]"
@@ -155,8 +155,8 @@ export function AdminShell({
         </div>
       </aside>
 
-      <main className="min-w-0 flex-1">
-        <header className="sticky top-0 z-10 flex h-20 items-center border-b border-[#e8e5dc] bg-white/95 px-5 backdrop-blur md:px-9">
+      <main className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+        <header className="z-10 mx-2 mt-2 flex h-20 shrink-0 items-center rounded-2xl border border-[#e8e5dc] bg-white/95 px-5 shadow-sm backdrop-blur md:px-9">
           <div className="flex items-center gap-3">
             <button
               type="button"
@@ -175,7 +175,9 @@ export function AdminShell({
 
         </header>
 
-        <div className="mx-auto max-w-375 p-5 md:p-9">{children}</div>
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          <div className="mx-auto max-w-375 p-5 md:p-9">{children}</div>
+        </div>
       </main>
     </div>
   );

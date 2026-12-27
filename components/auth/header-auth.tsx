@@ -96,15 +96,15 @@ export function HeaderAuth() {
   }
 
   return (
-    <div className="flex items-center gap-3">
+    <div className="flex shrink-0 items-center gap-1 sm:gap-2 xl:gap-3">
       <Link
         href={user.role === "admin" ? "/admin" : "/tai-khoan"}
-        className="flex max-w-48 items-center gap-2 rounded-xl px-2.5 py-2 transition hover:bg-secondary"
+        className="flex shrink-0 items-center gap-0.5 rounded-xl p-1.5 transition hover:bg-secondary xl:max-w-48 xl:gap-2 xl:px-2.5 xl:py-2"
         title={user.email}
       >
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-secondary text-primary"><UserRound size={17} /></span>
+        <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-secondary text-primary xl:size-9"><UserRound size={17} /></span>
 
-        <span className="min-w-0">
+        <span className="hidden min-w-0 xl:block">
           <span className="block text-[13px] font-semibold leading-5">
             {user.role === "admin" ? "Quản trị viên" : "Tài khoản"}
           </span>
@@ -119,10 +119,12 @@ export function HeaderAuth() {
         type="button"
         onClick={handleLogout}
         disabled={loading}
-        className="inline-flex h-10 items-center gap-2 rounded-xl border border-red-200/80 bg-background px-3 text-xs font-semibold text-red-600 transition hover:border-red-300 hover:bg-red-50 disabled:opacity-60 sm:text-sm"
+        aria-label={loading ? "Đang đăng xuất" : "Đăng xuất"}
+        title={loading ? "Đang đăng xuất" : "Đăng xuất"}
+        className="inline-flex size-9 shrink-0 items-center justify-center rounded-xl border border-red-200/80 bg-background px-0 text-xs font-semibold text-red-600 transition hover:border-red-300 hover:bg-red-50 disabled:opacity-60 xl:h-10 xl:w-auto xl:gap-2 xl:px-3 xl:text-sm"
       >
         <LogOut size={16} />
-        {loading ? "Đang thoát..." : "Đăng xuất"}
+        <span className="hidden xl:inline">{loading ? "Đang thoát..." : "Đăng xuất"}</span>
       </button>
     </div>
   );

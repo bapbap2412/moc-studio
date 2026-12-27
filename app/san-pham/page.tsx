@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
+import { ArrowLeft, ArrowRight } from 'lucide-react'
 import { ProductCard } from '@/components/product-card'
 import { ShopFilters } from '@/components/shop/shop-filters'
 import { SortSelect } from '@/components/shop/sort-select'
@@ -57,7 +58,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Sea
   const title = filters.couponCode ? `Sản phẩm áp dụng mã ${filters.couponCode}` : filters.q ? `Kết quả cho “${filters.q}”` : (category?.name ?? 'Tất cả sản phẩm')
 
   return (
-    <main className="mx-auto max-w-7xl px-4 py-8 md:px-8 md:py-12">
+    <main className="mx-0 w-full min-w-0 max-w-7xl px-4 py-8 md:mx-auto md:px-8 md:py-12">
       <nav aria-label="Breadcrumb" className="text-xs text-muted-foreground">
         <ol className="flex gap-2"><li><Link href="/" className="transition hover:text-foreground">Trang chủ</Link></li><li aria-hidden="true">/</li><li className="text-foreground">{filters.couponCode ? 'Ưu đãi mùa đông' : category?.name ?? (filters.q ? 'Tìm kiếm' : 'Sản phẩm')}</li></ol>
       </nav>
@@ -91,14 +92,18 @@ export default async function ProductsPage({ searchParams }: { searchParams: Sea
             </div>
           )}
           {productPage.totalPages > 1 && (
-            <nav aria-label="Phân trang sản phẩm" className="mt-10 flex items-center justify-center gap-5">
+            <nav aria-label="Phân trang sản phẩm" className="mt-12 flex items-center justify-center gap-3">
               {productPage.page > 1 ? (
-                <Link href={pageHref(sp, productPage.page - 1)} className="text-sm underline underline-offset-4">Trước</Link>
-              ) : <span className="text-sm text-muted-foreground">Trước</span>}
-              <span className="text-sm text-muted-foreground">Trang {productPage.page} / {productPage.totalPages}</span>
+                <Link href={pageHref(sp, productPage.page - 1)} aria-label="Trang trước" className="inline-flex h-10 items-center gap-2 rounded-full border border-border bg-card px-4 text-sm font-medium transition hover:border-primary/40 hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40">
+                  <ArrowLeft size={15} aria-hidden="true" />Trước
+                </Link>
+              ) : <span className="inline-flex h-10 items-center gap-2 rounded-full border border-border/70 bg-card/60 px-4 text-sm text-muted-foreground"><ArrowLeft size={15} aria-hidden="true" />Trước</span>}
+              <span aria-live="polite" className="rounded-full bg-secondary/70 px-4 py-2 text-xs font-medium tracking-wide text-muted-foreground">Trang {productPage.page} / {productPage.totalPages}</span>
               {productPage.page < productPage.totalPages ? (
-                <Link href={pageHref(sp, productPage.page + 1)} className="text-sm underline underline-offset-4">Sau</Link>
-              ) : <span className="text-sm text-muted-foreground">Sau</span>}
+                <Link href={pageHref(sp, productPage.page + 1)} aria-label="Trang sau" className="inline-flex h-10 items-center gap-2 rounded-full border border-border bg-card px-4 text-sm font-medium transition hover:border-primary/40 hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40">
+                  Sau<ArrowRight size={15} aria-hidden="true" />
+                </Link>
+              ) : <span className="inline-flex h-10 items-center gap-2 rounded-full border border-border/70 bg-card/60 px-4 text-sm text-muted-foreground">Sau<ArrowRight size={15} aria-hidden="true" /></span>}
             </nav>
           )}
         </div>

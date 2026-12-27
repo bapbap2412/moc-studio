@@ -293,7 +293,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
 
             <a
               href="/admin/san-pham"
-              className="inline-flex h-11 items-center justify-center gap-2 bg-[#4b5735] px-5 text-sm text-white transition hover:bg-[#3d482b]"
+              className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-[#4b5735] px-4 text-sm font-medium text-white transition hover:bg-[#3d482b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4b5735]/30"
             >
               <Plus size={17} />
               Thêm sản phẩm

@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import Link from "next/link";
-import { Pencil, Plus, ShoppingBag, Trash2, Users } from "lucide-react";
+import { Filter, Pencil, Plus, ShoppingBag, Trash2, Users } from "lucide-react";
 import { toast } from "sonner";
 import { StyledSelect } from "@/components/ui/styled-select";
 import {
@@ -12,6 +12,7 @@ import {
 } from "@/app/admin/khach-hang/actions";
 import {
   ConfirmDialog,
+  filterButtonClass,
   Field,
   FormActions,
   Modal,
@@ -120,7 +121,7 @@ export function CustomersManager({
             <option value="with">Đã đặt hàng</option>
             <option value="without">Chưa đặt hàng</option>
           </StyledSelect>
-          <button type="submit" className="h-11 border border-[#e8e5dc] px-4 text-sm hover:bg-white">Lọc</button>
+          <button type="submit" className={filterButtonClass}><Filter size={15} aria-hidden="true" />Lọc</button>
         </form>
         <p className="text-sm text-neutral-500 sm:ml-auto">
           Hiển thị {filtered.length} khách trên trang · {totalCustomers} kết quả

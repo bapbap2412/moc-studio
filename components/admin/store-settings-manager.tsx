@@ -20,7 +20,7 @@ export function StoreSettingsManager({ settings }: { settings: StoreSettings }) 
   }
 
   return (
-    <section className="mt-6 rounded-xl border border-[#e8e5dc] bg-white p-5 md:p-6">
+    <section className="mt-6 rounded-2xl border border-[#e8e5dc] bg-white p-5 shadow-sm md:p-7">
       <h2 className="font-medium">Thông tin và chính sách cửa hàng</h2>
       <p className="mt-1 text-sm text-neutral-500">Các thay đổi về vận chuyển được dùng khi tính tiền giỏ hàng và tạo đơn mới.</p>
       <form onSubmit={submit} className="mt-5 grid gap-4 sm:grid-cols-2">
