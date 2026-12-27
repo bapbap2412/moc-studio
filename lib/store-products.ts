@@ -377,10 +377,13 @@ export async function getStoreProductBySlug(slug: string) {
 
 async function readRelatedStoreProducts(categoryId: number, excludedProductId: string, limit = 4) {
   try {
-    const [rows] = await pool.execute<ProductRow[]>(
+    // TiDB can reject a bound placeholder in LIMIT for prepared statements
+    // (ER_WRONG_ARGUMENTS). Keep the limit numeric and clamped before embedding it.
+    const safeLimit = Math.max(1, Math.min(8, Math.trunc(limit) || 4));
+    const [rows] = await pool.query<ProductRow[]>(
       `${PRODUCT_SELECT} WHERE p.category_id = ? AND p.id <> ? AND p.status = 'active'
-       ORDER BY p.created_at DESC LIMIT ?`,
-      [categoryId, excludedProductId, Math.max(1, Math.min(8, Math.trunc(limit)))],
+       ORDER BY p.created_at DESC LIMIT ${safeLimit}`,
+      [categoryId, excludedProductId],
     );
     if (!rows.length) return [];
     const ids = rows.map((row) => String(row.id));

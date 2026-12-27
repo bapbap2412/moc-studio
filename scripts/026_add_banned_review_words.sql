@@ -1,7 +1,4 @@
--- Apply after migration 025. Stores the admin-managed review moderation terms.
+-- TiDB-compatible and safe to run more than once.
+-- Keep this as one statement so it can be pasted directly into TiDB Cloud SQL Editor.
 ALTER TABLE store_settings
-  ADD COLUMN banned_review_words TEXT NULL AFTER warranty_policy;
-
-UPDATE store_settings
-SET banned_review_words = ''
-WHERE banned_review_words IS NULL;
+  ADD COLUMN IF NOT EXISTS banned_review_words TEXT NULL;
