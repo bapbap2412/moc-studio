@@ -1,6 +1,7 @@
 
-import { ShoppingBag, Package, Users, ArrowUpRight, ArrowDownRight, Plus, MoveHorizontal as MoreHorizontal, Shirt, CreditCard } from "lucide-react";
+import { ShoppingBag, Package, Users, ArrowUpRight, ArrowDownRight, ArrowRight, Plus, MoveHorizontal as MoreHorizontal, Shirt, CreditCard } from "lucide-react";
 import { AdminShell } from "@/components/admin/admin-shell";
+import { sectionLinkClass } from "@/components/home/section-link";
 import pool from "@/lib/db";
 import { formatPrice } from "@/lib/format";
 import { StyledSelect } from "@/components/ui/styled-select";
@@ -450,9 +451,10 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
               </div>
               <a
                 href="/admin/don-hang"
-                className="text-sm underline underline-offset-4"
+                className={sectionLinkClass}
               >
                 Xem tất cả
+                <ArrowRight aria-hidden="true" className="size-4 transition-transform duration-200 group-hover:translate-x-0.5" />
               </a>
             </div>
 
@@ -520,12 +522,6 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                   ? `Hiển thị ${data.recentOrders.length} đơn hàng gần nhất`
                   : "Chưa có đơn hàng"}
               </span>
-              <a
-                href="/admin/don-hang"
-                className="underline underline-offset-4"
-              >
-                Xem chi tiết
-              </a>
             </div>
           </section>
 

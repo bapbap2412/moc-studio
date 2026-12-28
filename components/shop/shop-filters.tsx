@@ -1,7 +1,7 @@
 'use client'
 
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
-import { ChevronDown, ChevronRight, LayoutGrid } from 'lucide-react'
+import { ChevronDown, ChevronRight, LayoutGrid, X } from 'lucide-react'
 import { PRODUCT_TYPES, type Category, type Color, type Size } from '@/lib/data'
 import { cn } from '@/lib/utils'
 
@@ -185,8 +185,9 @@ export function ShopFilters({ categories, colors, sizes }: { categories: Categor
         <button
           type="button"
           onClick={() => router.push(pathname, { scroll: false })}
-          className="self-start text-sm text-primary underline underline-offset-4 hover:opacity-80"
+          className="inline-flex min-h-10 w-fit items-center justify-center gap-2 rounded-xl border border-border bg-card px-3.5 py-2 text-sm font-medium text-foreground shadow-sm transition-colors hover:border-primary/50 hover:bg-secondary/70 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/10"
         >
+          <X aria-hidden="true" className="size-4 text-muted-foreground" />
           Xóa bộ lọc
         </button>
       ) : null}

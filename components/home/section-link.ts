@@ -1,2 +1,2 @@
 export const sectionLinkClass =
-  "group inline-flex items-center gap-1.5 rounded-md py-1 text-sm font-medium text-foreground underline decoration-[#b9ad95] decoration-1 underline-offset-4 transition-colors hover:text-accent hover:decoration-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40";
+  "group inline-flex min-h-10 items-center gap-2 rounded-full border border-primary/20 bg-card px-4 py-2 text-sm font-medium text-foreground shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/50 hover:bg-primary hover:text-primary-foreground hover:shadow-md focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/15";

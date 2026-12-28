@@ -178,7 +178,7 @@ export function OrdersManager({
                         )}
                       </td>
                       <td className="px-6 py-4 text-neutral-500">{o.created_at}</td>
-                      <td className="px-6 py-4">
+                      <td className="px-6 py-4 whitespace-nowrap">
                         <div className="flex flex-col gap-1">
                           <span className="text-xs text-neutral-600">
                             {PAYMENT_METHODS[o.payment_method] ?? o.payment_method}
@@ -193,7 +193,7 @@ export function OrdersManager({
                         <Badge
                           aria-label={`Trạng thái đơn ${o.code}: ${status?.label ?? o.status}`}
                           className={cn(
-                            "px-3 py-1 text-xs",
+                            "whitespace-nowrap px-3 py-1 text-xs",
                             status?.badgeClass ?? "bg-neutral-100 text-neutral-700",
                           )}
                         >

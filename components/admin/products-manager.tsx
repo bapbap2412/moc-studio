@@ -267,10 +267,10 @@ export function ProductsManager({
                           {p.total_stock}
                         </span>
                       </td>
-                      <td className="px-6 py-4">
+                      <td className="px-6 py-4 whitespace-nowrap">
                         <Badge className={status.badgeClass}>{status.label}</Badge>
                       </td>
-                      <td className="px-6 py-4">
+                      <td className="px-6 py-4 whitespace-nowrap">
                         <div className="flex gap-1.5">
                           {p.is_new && (
                             <span className="rounded-full bg-[#f5f4ef] px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-neutral-600">

@@ -105,7 +105,7 @@ export function CouponsManager({ coupons, total, currentPage, pageSize, initialQ
                     <td className="px-5 py-4 text-neutral-600">Đơn từ {formatPrice(coupon.min_order_amount)}</td>
                     <td className="px-5 py-4 text-neutral-600">{coupon.used_count}/{coupon.usage_limit ?? "∞"}</td>
                     <td className="px-5 py-4 text-xs text-neutral-600">{coupon.starts_at ?? "Không giới hạn"}<br />đến {coupon.ends_at ?? "Không giới hạn"}</td>
-                    <td className="px-5 py-4"><span className={`rounded-full px-2.5 py-1 text-xs ${coupon.is_active ? "bg-green-50 text-green-700" : "bg-neutral-100 text-neutral-600"}`}>{coupon.is_active ? "Đang bật" : "Đã tắt"}</span></td>
+                    <td className="px-5 py-4 whitespace-nowrap"><span className={`whitespace-nowrap rounded-full px-2.5 py-1 text-xs ${coupon.is_active ? "bg-green-50 text-green-700" : "bg-neutral-100 text-neutral-600"}`}>{coupon.is_active ? "Đang bật" : "Đã tắt"}</span></td>
                     <td className="px-5 py-4">
                       <div className="flex justify-end gap-2">
                         <button type="button" disabled={pending} onClick={() => { setEditing(coupon); setSelectedProductTypes(coupon.product_type ? coupon.product_type.split(",").filter((type) => type in PRODUCT_TYPES) : []); setFormOpen(true); }} className="rounded-lg border border-[#e8e5dc] p-2 hover:bg-[#f5f4ef]" aria-label={`Sửa mã ${coupon.code}`}><Pencil size={15} /></button>

@@ -15,7 +15,7 @@ export const primaryButtonClass =
   "inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-[#4b5735] px-4 text-sm font-medium text-white transition hover:bg-[#3d482b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4b5735]/30 disabled:cursor-not-allowed disabled:opacity-60";
 
 export const filterButtonClass =
-  "inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-[#4b5735] bg-[#4b5735] px-4 text-sm font-medium text-white shadow-sm transition hover:border-[#3d482b] hover:bg-[#3d482b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4b5735]/30";
+  "inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-[#4b5735] bg-[#4b5735] px-4 text-sm font-medium text-white shadow-sm transition hover:border-[#3d482b] hover:bg-[#3d482b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4b5735]/30";
 
 export const secondaryButtonClass =
   "inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-[#e2ded3] bg-white px-4 text-sm font-medium text-[#4b5735] transition hover:bg-[#f5f4ef] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4b5735]/20 disabled:cursor-not-allowed disabled:opacity-60";

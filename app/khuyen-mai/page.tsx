@@ -1,7 +1,9 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
+import { ArrowRight } from 'lucide-react'
 import { ProductCard } from '@/components/product-card'
 import { products } from '@/lib/data'
+import { sectionLinkClass } from '@/components/home/section-link'
 
 export const metadata: Metadata = {
   title: 'Chương trình khuyến mãi',
@@ -26,7 +28,10 @@ export default function PromotionsPage() {
           <h1 className="mt-2 font-serif text-4xl md:text-5xl">Sản phẩm đang giảm giá</h1>
           <p className="mt-2 text-sm text-muted-foreground">{saleProducts.length} sản phẩm</p>
         </div>
-        <Link href="/san-pham" className="text-sm text-primary underline underline-offset-4">Xem tất cả sản phẩm</Link>
+        <Link href="/san-pham" className={sectionLinkClass}>
+          Xem tất cả sản phẩm
+          <ArrowRight aria-hidden="true" className="size-4 transition-transform duration-200 group-hover:translate-x-0.5" />
+        </Link>
       </div>
       {saleProducts.length ? (
         <div className="mt-8 grid grid-cols-2 gap-x-4 gap-y-10 md:grid-cols-3 md:gap-x-5 md:gap-y-12">

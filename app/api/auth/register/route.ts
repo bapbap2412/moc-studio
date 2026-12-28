@@ -129,8 +129,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json(
       {
-        message: `Đăng ký thành công! Mã người mới ${welcomeCode} giảm 10% cho đơn đầu tiên (tối đa 100.000đ). Mã cũng được lưu trong mục voucher tài khoản.`,
-        welcomeCode,
+        message: "Đăng ký thành công.",
       },
       { status: 201 }
     );
